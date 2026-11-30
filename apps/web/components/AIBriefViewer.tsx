@@ -35,6 +35,9 @@ interface ListProps {
   move?: { label: string; run: (index: number) => void };
 }
 
+/** Key of a list's content: the list remounts (open editor closed) whenever its lines change, so an open editor never points at a shifted index. */
+const sig = (items: string[]) => items.join('\n');
+
 /** A list the customer edits in place: tap a line to change it, × to drop it. One line is open at a time. */
 function EditableList({ items, icon, tone, addLabel, onEdit, onRemove, onAdd, move }: ListProps) {
   const [editing, setEditing] = useState<number | 'new' | null>(null);
@@ -209,13 +212,14 @@ export default function AIBriefViewer({ brief, analyzing, elapsed, onStop, onCha
       <div className="space-y-6 p-4 md:p-6">
         <section aria-label="Bạn sẽ nhận được">
           <GroupTitle>Bạn sẽ nhận được</GroupTitle>
-          <EditableList items={brief.features} icon="check_circle" tone="text-teal-700" addLabel="Thêm tính năng" {...list('features')} />
+          <EditableList key={sig(brief.features)} items={brief.features} icon="check_circle" tone="text-teal-700" addLabel="Thêm tính năng" {...list('features')} />
         </section>
 
         <div className="grid gap-6 md:grid-cols-2">
           <section aria-label="Trong phạm vi">
             <GroupTitle>Trong phạm vi</GroupTitle>
             <EditableList
+              key={sig(brief.inScope)}
               items={brief.inScope}
               icon="add_circle"
               tone="text-teal-700"
@@ -227,6 +231,7 @@ export default function AIBriefViewer({ brief, analyzing, elapsed, onStop, onCha
           <section aria-label="Ngoài phạm vi">
             <GroupTitle>Ngoài phạm vi</GroupTitle>
             <EditableList
+              key={sig(brief.outOfScope)}
               items={brief.outOfScope}
               icon="do_not_disturb_on"
               tone="text-stone-500"
@@ -239,7 +244,7 @@ export default function AIBriefViewer({ brief, analyzing, elapsed, onStop, onCha
 
         <section aria-label="Tiêu chí nghiệm thu">
           <GroupTitle>Tiêu chí nghiệm thu</GroupTitle>
-          <EditableList items={brief.acceptanceCriteria.map((c) => c.text)} icon="check_box_outline_blank" tone="text-stone-500" addLabel="Thêm tiêu chí" {...list('acceptanceCriteria')} />
+          <EditableList key={sig(brief.acceptanceCriteria.map((c) => c.text))} items={brief.acceptanceCriteria.map((c) => c.text)} icon="check_box_outline_blank" tone="text-stone-500" addLabel="Thêm tiêu chí" {...list('acceptanceCriteria')} />
         </section>
 
         <section aria-label="Mốc thanh toán">
