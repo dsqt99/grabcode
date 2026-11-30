@@ -48,14 +48,14 @@ export default function AIQuestions({ questions, onDone, disabled }: Props) {
         <span className="chip-info"><span className="material-symbols-outlined text-[16px]!" aria-hidden>smart_toy</span>Do AI hỏi</span>
         <p className="text-sm text-stone-600">Câu {at + 1}/{questions.length} · không bắt buộc</p>
       </div>
-      <p className="text-sm text-stone-700">Đặc tả bên dưới đã soạn theo giả định hợp lý. Trả lời để AI soạn lại cho đúng ý bạn, hoặc bỏ qua.</p>
-      {/* Announces the new question when it replaces the old one. */}
-      <div aria-live="polite">
-        <h2 id={`${id}-t`} ref={heading} tabIndex={-1} className="font-display text-base font-bold text-stone-900 outline-none">{q.text}</h2>
-      </div>
-      <div role="group" aria-labelledby={`${id}-t`} className="flex flex-wrap gap-2">
-        {q.options.map((o) => (
-          <button key={o} type="button" disabled={disabled} onClick={() => next(answerOf(q, o))} className="btn-outline btn-sm h-auto! min-h-[44px] whitespace-normal text-left">
+      <p className="text-sm text-stone-700">Đặc tả bên dưới đã soạn theo giả định hợp lý. Trả lời để AI soạn lại cho đúng ý bạn, hoặc bỏ qua. Phần bạn tự sửa vẫn lấy lại được bằng Hoàn tác.</p>
+      {/* No live region: focus moves here for each new question, so it is read once, with its number. */}
+      <h2 id={`${id}-t`} ref={heading} tabIndex={-1} className="font-display text-base font-bold text-stone-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-600">
+        <span className="sr-only">Câu {at + 1}/{questions.length}: </span>{q.text}
+      </h2>
+      <div role="group" aria-labelledby={`${id}-t`} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        {q.options.map((o, i) => (
+          <button key={i} type="button" disabled={disabled} onClick={() => next(answerOf(q, o))} className="btn-outline btn-sm h-auto! min-h-[44px] w-full rounded-xl! py-2.5 whitespace-normal text-left sm:w-auto">
             {o}
           </button>
         ))}
@@ -69,11 +69,11 @@ export default function AIQuestions({ questions, onDone, disabled }: Props) {
         }}
       >
         <label htmlFor={`${id}-own`} className="sr-only">Hoặc tự nhập câu trả lời</label>
-        <input id={`${id}-own`} type="text" maxLength={300} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Hoặc tự nhập câu trả lời…" className="field min-w-0 flex-1" disabled={disabled} />
+        <input id={`${id}-own`} type="text" enterKeyHint="send" maxLength={300} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Hoặc tự nhập câu trả lời…" className="field min-w-0 flex-1" disabled={disabled} />
         <button type="submit" disabled={disabled || !typed.trim()} className="btn-secondary btn-sm shrink-0">Trả lời</button>
       </form>
       <button type="button" disabled={disabled} onClick={() => next(null)} className="btn-ghost btn-sm">
-        {at + 1 >= questions.length ? 'Bỏ qua, dùng đặc tả này' : 'Bỏ qua câu này'}
+        {at + 1 < questions.length ? 'Bỏ qua câu này' : answers.length ? 'Bỏ qua câu này, soạn lại theo câu đã trả lời' : 'Bỏ qua, dùng đặc tả này'}
       </button>
     </section>
   );

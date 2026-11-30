@@ -27,12 +27,15 @@ export class BriefResultsConsumer implements OnApplicationBootstrap, OnApplicati
     await jsm.streams
       .add({ name: STREAM_NAME, subjects: STREAM_SUBJECTS })
       .catch(() => jsm.streams.update(STREAM_NAME, { subjects: STREAM_SUBJECTS }));
-    await jsm.consumers.add(STREAM_NAME, {
+    const cfg = {
       durable_name: DURABLE,
       ack_policy: AckPolicy.Explicit,
       filter_subjects: [SUBJECTS.BRIEF_GENERATED, SUBJECTS.BRIEF_FAILED, SUBJECTS.BRIEF_PROGRESS],
       max_deliver: 10,
-    });
+    };
+    // The durable already exists on running systems with the older filter (HON-69 added brief.progress): update it
+    // in place instead of failing to start.
+    await jsm.consumers.add(STREAM_NAME, cfg).catch(() => jsm.consumers.update(STREAM_NAME, DURABLE, { filter_subjects: cfg.filter_subjects, max_deliver: cfg.max_deliver }));
     const consumer = await this.nc.jetstream().consumers.get(STREAM_NAME, DURABLE);
     this.messages = await consumer.consume();
     void this.loop();

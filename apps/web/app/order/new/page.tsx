@@ -54,6 +54,10 @@ function NewOrder() {
   const pendingAnswers = useRef<{ answers: BriefAnswer[]; prompt: string } | null>(null);
   /** Read inside the async result: a pack picked while the AI was working must not be swapped afterwards. */
   const chosenRef = useRef(false);
+  /** Spoken once when an analysis ends (screen readers); empty while one runs and after a reload. */
+  const [announce, setAnnounce] = useState('');
+  /** Focus goes here when the question card goes away, so keyboard and screen-reader users are not thrown to the top. */
+  const briefBox = useRef<HTMLDivElement>(null);
   /** The brief on screen (AI text plus the customer's edits) with the request it was analysed from. */
   const [current, setCurrent] = useState<BriefVersion | null>(null);
   /** The brief as the AI last wrote it. */
@@ -113,6 +117,7 @@ function NewOrder() {
     setBriefFailed(false);
     setStage(null);
     setQuestions([]);
+    setAnnounce('');
     const suggested = suggestItem(asked);
     // A proposal follows the request: no keyword in the new request means no proposal, the customer picks.
     if (run > 0 && !itemChosen) setItemCode(suggested);
@@ -135,7 +140,9 @@ function NewOrder() {
           const pick = resolveItem({ chosen: chosenRef.current, current: itemCode, recommendation: o.recommendation, prompt: asked });
           if (!chosenRef.current) setItemCode(pick.itemCode);
           setRec(pick.reason && pick.itemCode ? { itemCode: pick.itemCode, reason: pick.reason } : null);
-          setQuestions(usableQuestions(o.questions));
+          const qs = usableQuestions(o.questions);
+          setQuestions(qs);
+          setAnnounce(qs.length ? `Đã soạn xong đặc tả. AI có ${qs.length} câu hỏi thêm, không bắt buộc.` : 'Đã soạn xong đặc tả.');
           const version = { brief: b, prompt: asked };
           setCurrent(version);
           setAi(version);
@@ -334,6 +341,7 @@ function NewOrder() {
                 questions={questions}
                 onDone={(answers) => {
                   setQuestions([]);
+                  briefBox.current?.focus();
                   // Nothing answered = every question skipped: the spec on screen is what the customer orders from.
                   if (answers.length && analyzedPrompt) {
                     pendingAnswers.current = { answers, prompt: analyzedPrompt };
@@ -342,6 +350,8 @@ function NewOrder() {
                 }}
               />
             )}
+            <p className="sr-only" role="status">{announce}</p>
+            <div ref={briefBox} tabIndex={-1} role="region" aria-label="Đặc tả do AI soạn" className="outline-none">
             <AIBriefViewer
               brief={brief}
               analyzing={analyzing}
@@ -353,6 +363,7 @@ function NewOrder() {
               onUndo={history.length ? undo : undefined}
               onReset={edited && ai ? () => show(ai) : undefined}
             />
+            </div>
           </div>
 
           <EscrowCheckout item={item} disabled={!brief || analyzing || !!blocker} hint={blocker} onConfirm={() => (setError(null), setConfirming(true))}>
@@ -458,6 +469,9 @@ function PackageCard({ item, suggested, reason, open, onToggle, onPick }: Packag
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="pack-title" className="label">{suggested ? 'Gói demo đề xuất' : 'Gói demo'}</h2>
+          {suggested && reason && (
+            <span className="chip-info mb-1.5"><span className="material-symbols-outlined text-[16px]!" aria-hidden>smart_toy</span>Do AI đề xuất</span>
+          )}
           {item ? (
             <>
               <p className="font-display font-bold text-stone-900">{item.name}</p>
@@ -478,7 +492,8 @@ function PackageCard({ item, suggested, reason, open, onToggle, onPick }: Packag
       </div>
       {suggested && reason && (
         <p className="help mt-0">
-          <span className="font-semibold text-stone-800">AI giải thích: </span>{reason} Chưa đúng thì bấm Đổi gói.
+          {reason}
+          <span className="mt-1 block">Chưa đúng thì bấm Đổi gói.</span>
         </p>
       )}
       {suggested && !reason && <p className="help mt-0">Gợi ý theo từ khoá trong mô tả của bạn. Chưa đúng thì bấm Đổi gói.</p>}

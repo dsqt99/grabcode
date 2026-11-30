@@ -145,7 +145,9 @@ export default function AIBriefViewer({ brief, analyzing, elapsed, stage, onStop
     const doing = steps?.find((x) => x.state === 'doing');
     // Skeleton shaped like the brief; no fake progress bar (it never matched the real analysis time).
     return (
-      <div className="card space-y-4" aria-busy="true">
+      <div className="card space-y-4">
+        {/* Outside aria-busy and always present, so every change of step is announced, the first one included. */}
+        <p className="sr-only" role="status">{doing ? `Bước hiện tại: ${doing.label}` : 'AI đang soạn đặc tả.'}</p>
         <div className="flex items-center justify-between gap-3">
           <p role="status" className="flex items-center gap-2 text-sm font-semibold text-stone-900">
             <span className="material-symbols-outlined text-brand-600" aria-hidden>auto_awesome</span>
@@ -159,7 +161,6 @@ export default function AIBriefViewer({ brief, analyzing, elapsed, stage, onStop
         {steps ? (
           // Only the step in progress is announced, and only when it changes.
           <>
-            <p className="sr-only" role="status">Bước hiện tại: {doing?.label}</p>
             <ol className="space-y-1.5 text-sm" aria-label="Các bước AI đang làm">
               {steps.map((x) => (
                 <li key={x.stage} aria-current={x.state === 'doing' ? 'step' : undefined} className={`flex min-h-[28px] items-center gap-2 ${x.state === 'todo' ? 'text-stone-500' : x.state === 'doing' ? 'font-semibold text-stone-900' : 'text-stone-700'}`}>
@@ -175,6 +176,7 @@ export default function AIBriefViewer({ brief, analyzing, elapsed, stage, onStop
         ) : null}
         {/* aria-hidden: a screen reader should not hear a new number every second. */}
         <p className="text-sm tabular-nums text-stone-600" aria-hidden>Đã chạy {elapsed} giây.</p>
+        <div className="space-y-4" aria-busy="true">
         <div className="skeleton h-6 w-3/5" />
         <div className="space-y-2">
           <div className="skeleton h-4 w-full" />
@@ -185,6 +187,7 @@ export default function AIBriefViewer({ brief, analyzing, elapsed, stage, onStop
           <div className="skeleton h-24" />
           <div className="skeleton h-24" />
           <div className="skeleton h-24" />
+        </div>
         </div>
       </div>
     );
