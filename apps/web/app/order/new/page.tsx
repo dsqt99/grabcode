@@ -5,7 +5,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_ORDER_VND, estimateOrder, normalizeVnPhone, payoutOf } from '@grabcode/contracts/schemas';
 import { eventBus, type AIBrief, type Order, type WaveOffer } from '@grabcode/contracts';
+import type { BriefAnswer, BriefQuestion, BriefRecommendation, BriefStage } from '@grabcode/contracts/schemas';
 import AIBriefViewer from '../../../components/AIBriefViewer';
+import AIQuestions from '../../../components/AIQuestions';
 import ConfirmSheet from '../../../components/ConfirmSheet';
 import EscrowCheckout from '../../../components/EscrowCheckout';
 import Navbar from '../../../components/Navbar';
@@ -16,7 +18,9 @@ import { genBrief } from '../../../lib/brief';
 import { clearDraft, loadDraft, saveDraft, type BriefVersion } from '../../../lib/orderDraft';
 import { newOrderId, saveOrder } from '../../../lib/orderStore';
 import { FRAMEWORKS, MENU, daysLabel, formatVnd, getTemplate, isMenuItem, menuItemOf, type MenuItem, type MenuItemCode } from '../../../lib/pricing';
-import { suggestItem } from '../../../lib/suggestItem';
+import { laterStage } from '../../../lib/briefStages';
+import { usableQuestions } from '../../../lib/briefQuestions';
+import { resolveItem, suggestItem } from '../../../lib/suggestItem';
 import { hasSupport } from '../../../lib/support';
 import { BRAND } from '@grabcode/contracts';
 
@@ -40,6 +44,16 @@ function NewOrder() {
   /** The pack came from the URL or the picker: a new analysis must not swap it. */
   const [itemChosen, setItemChosen] = useState(() => isMenuItem(urlItem));
   const [pickerOpen, setPickerOpen] = useState(false);
+  /** HON-69 R1: the pack the AI proposed with its reason; shown only while the pack on screen is still that one. */
+  const [rec, setRec] = useState<BriefRecommendation | null>(null);
+  /** HON-69 R2: questions the customer has not answered or skipped yet. */
+  const [questions, setQuestions] = useState<BriefQuestion[]>([]);
+  /** HON-69 R4: step the AI is really on (null = the server reports none: seconds + Dừng only). */
+  const [stage, setStage] = useState<BriefStage | null>(null);
+  /** Answers waiting for the next analysis, with the request they belong to; kept until it succeeds so "Thử lại" resends them. */
+  const pendingAnswers = useRef<{ answers: BriefAnswer[]; prompt: string } | null>(null);
+  /** Read inside the async result: a pack picked while the AI was working must not be swapped afterwards. */
+  const chosenRef = useRef(false);
   /** The brief on screen (AI text plus the customer's edits) with the request it was analysed from. */
   const [current, setCurrent] = useState<BriefVersion | null>(null);
   /** The brief as the AI last wrote it. */
@@ -63,6 +77,7 @@ function NewOrder() {
   const needPhone = ordersApiEnabled && !(me?.phone && normalizeVnPhone(me.phone));
   const validPhone = normalizeVnPhone(phone);
   const ctrl = useRef<AbortController | null>(null);
+  chosenRef.current = itemChosen;
 
   useEffect(() => {
     let asked = prompt;
@@ -77,6 +92,8 @@ function NewOrder() {
         setPrompt(d.prompt);
         setItemCode(d.itemCode);
         setItemChosen(d.itemChosen);
+        setRec(d.rec);
+        setQuestions(d.questions);
         if (d.current) {
           setCurrent(d.current);
           setAi(d.ai ?? d.current);
@@ -89,21 +106,36 @@ function NewOrder() {
       setAnalyzing(false);
       return;
     }
+    // Answers to the AI's questions re-run the analysis of the request the questions came from.
+    const withAnswers = pendingAnswers.current;
+    if (withAnswers) asked = withAnswers.prompt;
     setAnalyzing(true);
     setBriefFailed(false);
+    setStage(null);
+    setQuestions([]);
     const suggested = suggestItem(asked);
     // A proposal follows the request: no keyword in the new request means no proposal, the customer picks.
     if (run > 0 && !itemChosen) setItemCode(suggested);
     const sampleItem = itemCode ?? suggested ?? MENU[0].code;
     const c = new AbortController();
     ctrl.current = c;
-    requestBrief({ prompt: asked, templateId, framework }, c.signal)
-      // No API configured (local demo): simulated 2s analysis with the template brief.
-      .then((b) => b ?? new Promise<AIBrief>((r) => setTimeout(() => r(genBrief(asked, sampleItem, templateId, framework)), 2000)))
+    requestBrief({ prompt: asked, templateId, framework, ...(withAnswers ? { answers: withAnswers.answers } : {}) }, c.signal, (s) => {
+      if (!c.signal.aborted) setStage((p) => laterStage(p, s));
+    })
+      // No API configured (local demo): simulated 2s analysis with the template brief, no proposal, no questions.
+      .then((o) => o ?? new Promise<{ brief: AIBrief; recommendation: null; questions: never[] }>((r) => setTimeout(() => r({ brief: genBrief(asked, sampleItem, templateId, framework), recommendation: null, questions: [] }), 2000)))
       .then(
-        (b) => {
+        (o) => {
           if (c.signal.aborted) return;
+          const b = o.brief;
+          pendingAnswers.current = null;
+          // The old spec, including the customer's hand edits, goes to "Hoàn tác" before the new one replaces it.
           if (before) setHistory((h) => [...h, before].slice(-HISTORY_MAX));
+          // AI proposal when there is one, keywords otherwise; a pack the customer picked is never replaced.
+          const pick = resolveItem({ chosen: chosenRef.current, current: itemCode, recommendation: o.recommendation, prompt: asked });
+          if (!chosenRef.current) setItemCode(pick.itemCode);
+          setRec(pick.reason && pick.itemCode ? { itemCode: pick.itemCode, reason: pick.reason } : null);
+          setQuestions(usableQuestions(o.questions));
           const version = { brief: b, prompt: asked };
           setCurrent(version);
           setAi(version);
@@ -134,8 +166,8 @@ function NewOrder() {
 
   useEffect(() => {
     if (!hydrated) return; // never overwrite a saved draft before it has been restored
-    saveDraft({ seed, prompt, current, ai, itemCode, itemChosen });
-  }, [hydrated, seed, prompt, current, ai, itemCode, itemChosen]);
+    saveDraft({ seed, prompt, current, ai, itemCode, itemChosen, rec, questions });
+  }, [hydrated, seed, prompt, current, ai, itemCode, itemChosen, rec, questions]);
 
   const stop = () => {
     ctrl.current?.abort();
@@ -257,7 +289,7 @@ function NewOrder() {
                   Bạn đã sửa yêu cầu — bấm Phân tích lại để cập nhật đặc tả.
                 </p>
               )}
-              <button type="button" onClick={() => setRun((n) => n + 1)} disabled={analyzing || !prompt.trim()} className="btn-outline btn-sm">
+              <button type="button" onClick={() => ((pendingAnswers.current = null), setRun((n) => n + 1))} disabled={analyzing || !prompt.trim()} className="btn-outline btn-sm">
                 <span className="material-symbols-outlined text-[20px]!" aria-hidden>{brief ? 'refresh' : 'auto_awesome'}</span>
                 {brief ? 'Phân tích lại' : 'Soạn đặc tả'}
               </button>
@@ -272,11 +304,13 @@ function NewOrder() {
             <PackageCard
               item={item}
               suggested={!itemChosen && !!item}
+              reason={!itemChosen && rec && rec.itemCode === item?.code ? rec.reason : null}
               open={pickerOpen || !item}
               onToggle={() => setPickerOpen((o) => !o)}
               onPick={(code) => {
                 setItemCode(code);
                 setItemChosen(true);
+                setRec(null);
                 setPickerOpen(false);
               }}
             />
@@ -294,10 +328,25 @@ function NewOrder() {
                 </div>
               </div>
             )}
+            {!analyzing && questions.length > 0 && !stale && (
+              <AIQuestions
+                key={questions.map((q) => q.id + q.text).join('|')}
+                questions={questions}
+                onDone={(answers) => {
+                  setQuestions([]);
+                  // Nothing answered = every question skipped: the spec on screen is what the customer orders from.
+                  if (answers.length && analyzedPrompt) {
+                    pendingAnswers.current = { answers, prompt: analyzedPrompt };
+                    setRun((n) => n + 1);
+                  }
+                }}
+              />
+            )}
             <AIBriefViewer
               brief={brief}
               analyzing={analyzing}
               elapsed={elapsed}
+              stage={stage}
               onStop={stop}
               onChange={changeBrief}
               edited={edited}
@@ -395,13 +444,15 @@ interface PackageCardProps {
   item: MenuItem | null;
   /** The pack was proposed from the description, not picked by the customer. */
   suggested: boolean;
+  /** Why the AI proposed this pack, in the AI's own sentence; null when the proposal came from keywords. */
+  reason: string | null;
   open: boolean;
   onToggle: () => void;
   onPick: (code: MenuItemCode) => void;
 }
 
 /** The demo pack of this order: proposed from the request, changeable (HON-67 R1). */
-function PackageCard({ item, suggested, open, onToggle, onPick }: PackageCardProps) {
+function PackageCard({ item, suggested, reason, open, onToggle, onPick }: PackageCardProps) {
   return (
     <section aria-labelledby="pack-title" className="card space-y-3">
       <div className="flex items-start justify-between gap-3">
@@ -425,7 +476,12 @@ function PackageCard({ item, suggested, open, onToggle, onPick }: PackageCardPro
           </button>
         )}
       </div>
-      {suggested && <p className="help mt-0">Gợi ý theo từ khoá trong mô tả của bạn. Chưa đúng thì bấm Đổi gói.</p>}
+      {suggested && reason && (
+        <p className="help mt-0">
+          <span className="font-semibold text-stone-800">AI giải thích: </span>{reason} Chưa đúng thì bấm Đổi gói.
+        </p>
+      )}
+      {suggested && !reason && <p className="help mt-0">Gợi ý theo từ khoá trong mô tả của bạn. Chưa đúng thì bấm Đổi gói.</p>}
       {open && (
         <fieldset id="pack-list" className="space-y-2">
           <legend className="sr-only">Chọn gói demo</legend>

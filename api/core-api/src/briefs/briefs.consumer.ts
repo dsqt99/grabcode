@@ -3,6 +3,7 @@ import { AckPolicy, connect, type ConsumerMessages, type NatsConnection } from '
 import {
   BriefFailedEventSchema,
   BriefGeneratedEventSchema,
+  BriefProgressEventSchema,
   STREAM_NAME,
   STREAM_SUBJECTS,
   SUBJECTS,
@@ -29,7 +30,7 @@ export class BriefResultsConsumer implements OnApplicationBootstrap, OnApplicati
     await jsm.consumers.add(STREAM_NAME, {
       durable_name: DURABLE,
       ack_policy: AckPolicy.Explicit,
-      filter_subjects: [SUBJECTS.BRIEF_GENERATED, SUBJECTS.BRIEF_FAILED],
+      filter_subjects: [SUBJECTS.BRIEF_GENERATED, SUBJECTS.BRIEF_FAILED, SUBJECTS.BRIEF_PROGRESS],
       max_deliver: 10,
     });
     const consumer = await this.nc.jetstream().consumers.get(STREAM_NAME, DURABLE);
@@ -43,7 +44,10 @@ export class BriefResultsConsumer implements OnApplicationBootstrap, OnApplicati
         const body = m.json<unknown>();
         if (m.subject === SUBJECTS.BRIEF_GENERATED) {
           const e = BriefGeneratedEventSchema.parse(body);
-          await this.briefs.markReady(e.data.jobId, e.data.brief);
+          await this.briefs.markReady(e.data.jobId, e.data.brief, e.data);
+        } else if (m.subject === SUBJECTS.BRIEF_PROGRESS) {
+          const e = BriefProgressEventSchema.parse(body);
+          await this.briefs.markStage(e.data.jobId, e.data.stage);
         } else {
           const e = BriefFailedEventSchema.parse(body);
           await this.briefs.markFailed(e.data.jobId, e.data.error);

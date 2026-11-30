@@ -199,6 +199,76 @@
         },
         "model": {
           "type": "string"
+        },
+        "recommendation": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "itemCode": {
+                  "type": "string",
+                  "enum": [
+                    "DEMO_LANDING",
+                    "DEMO_SHOP",
+                    "DEMO_CHATBOT",
+                    "DEMO_SHEETS_SYNC",
+                    "DEMO_BOOKING",
+                    "APP_CHECKUP",
+                    "DEMO_AI_DOCS",
+                    "DEMO_APP_FLOW"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "itemCode",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "questions": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "options": {
+                "minItems": 2,
+                "maxItems": 4,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              }
+            },
+            "required": [
+              "id",
+              "text",
+              "options"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [

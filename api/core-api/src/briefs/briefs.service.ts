@@ -3,8 +3,14 @@ import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { AIBrief } from '@grabcode/contracts';
 import {
+  BRIEF_STAGES,
+  MAX_BRIEF_QUESTIONS,
   SUBJECTS,
+  briefStageRank,
   type BriefJob,
+  type BriefProgressEvent,
+  type BriefQuestion,
+  type BriefRecommendation,
   type BriefJobCreateSchema,
   type BriefRequestedEvent,
 } from '@grabcode/contracts/schemas';
@@ -22,6 +28,10 @@ const toDto = (r: Row): BriefJob => ({
   templateId: r.templateId,
   framework: r.framework,
   brief: r.brief ?? null,
+  // Rows from before HON-69 have none of these: the DTO says "no proposal, no questions, no stage".
+  recommendation: r.recommendedItem && r.recommendReason ? { itemCode: r.recommendedItem as BriefRecommendation['itemCode'], reason: r.recommendReason } : null,
+  questions: r.questions ?? [],
+  stage: r.stage ?? null,
   error: r.error,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
@@ -41,6 +51,7 @@ export class BriefsService {
           tier: input.tier,
           templateId: input.templateId ?? null,
           framework: input.framework,
+          answers: input.answers?.length ? input.answers : null,
         })
         .returning();
       const event: BriefRequestedEvent = {
@@ -53,6 +64,7 @@ export class BriefsService {
           tier: row.tier,
           templateId: row.templateId,
           framework: row.framework,
+          ...(row.answers ? { answers: row.answers } : {}),
         },
       };
       await tx.insert(outbox).values({ eventId: event.event_id, subject: event.type, payload: event });
@@ -66,11 +78,38 @@ export class BriefsService {
   }
 
   // Both result handlers only touch PENDING rows, so redelivered events are no-ops (idempotent).
-  async markReady(jobId: string, brief: AIBrief): Promise<void> {
+  async markReady(
+    jobId: string,
+    brief: AIBrief,
+    extra: { recommendation?: BriefRecommendation | null; questions?: BriefQuestion[] } = {},
+  ): Promise<void> {
+    const [job] = await this.db.select({ answers: briefJobs.answers }).from(briefJobs).where(eq(briefJobs.id, jobId));
+    const questions = job?.answers?.length ? [] : (extra.questions ?? []).slice(0, MAX_BRIEF_QUESTIONS);
     await this.db
       .update(briefJobs)
-      .set({ status: 'READY', brief, updatedAt: sql`now()` }) // DB clock, same source as createdAt
+      .set({
+        status: 'READY',
+        brief,
+        recommendedItem: extra.recommendation?.itemCode ?? null,
+        recommendReason: extra.recommendation?.reason ?? null,
+        // A job made from answers never asks again, and 3 is the cap, whatever a worker sent (also checked in the worker).
+        questions: questions.length ? questions : null,
+        updatedAt: sql`now()` }) // DB clock, same source as createdAt
       .where(and(eq(briefJobs.id, jobId), eq(briefJobs.status, 'PENDING')));
+  }
+
+  /** Only moves forward and only while PENDING: a late or redelivered event cannot make the steps go back. */
+  async markStage(jobId: string, stage: BriefProgressEvent['data']['stage']): Promise<void> {
+    await this.db
+      .update(briefJobs)
+      .set({ stage })
+      .where(
+        and(
+          eq(briefJobs.id, jobId),
+          eq(briefJobs.status, 'PENDING'),
+          sql`coalesce(array_position(ARRAY[${sql.join(BRIEF_STAGES.map((s) => sql`${s}`), sql`, `)}]::text[], ${briefJobs.stage}), 0) < ${briefStageRank(stage)}`,
+        ),
+      );
   }
 
   async markFailed(jobId: string, error: string): Promise<void> {

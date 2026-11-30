@@ -263,11 +263,11 @@ Nghiên cứu và 20 yêu cầu R1–R20: `docs/research/hon-67-uiux-ai-trung-ta
 - [x] R6: nhãn "Do AI soạn", lối liên hệ người thật ở ô yêu cầu, ở thông báo lỗi và ở bước kiểm tra lại
 - [x] R7: bản CLAUDE.md đóng sẵn sau "Xem chi tiết kỹ thuật"
 - [x] R8: AI lỗi hoặc tải lại trang không làm mất yêu cầu và đặc tả đã sửa (`lib/orderDraft.ts`, sessionStorage); nút Dừng khi AI đang soạn
-- [ ] R1 (phần AI): brief-worker trả gói đề xuất kèm lý do, thay gợi ý theo từ khoá (cần contract + worker + core-api)
-- [ ] R2: AI hỏi lại tối đa 3 câu có lựa chọn bấm sẵn (cần contract + worker + core-api)
-- [ ] R4: danh sách bước AI đang làm, lấy từ tiến độ thật của brief-worker (hiện chỉ có đồng hồ giây và nút Dừng)
+- [x] R1 (phần AI, HON-69): brief-worker trả gói đề xuất + một câu lý do; mã ngoài `MENU` bị bỏ; web dùng đề xuất AI, không có thì giữ gợi ý từ khoá, không bao giờ đè gói khách đã chọn (`lib/suggestItem.ts` `resolveItem`)
+- [x] R2 (HON-69): AI hỏi tối đa 3 câu (chặn bằng mã ở worker và core-api), 2–4 lựa chọn; đặc tả vẫn soạn ngay; trả lời → job brief mới kèm `answers`, AI không hỏi thêm, bản cũ vào Hoàn tác (`components/AIQuestions.tsx`)
+- [~] R4 (HON-69): đã xong phần mã: worker stream từ LLM, đọc khoá JSON thật → `brief.progress` → `core.brief_jobs.stage` (chỉ tiến, không lùi) → danh sách bước ở web; endpoint không stream thì tự về số giây + Dừng. **Chưa chạy với LLM thật** (chỉ LLM giả): cần kiểm trên staging có `LLM_API_KEY`, xem báo cáo HON-69
 - [ ] 👤 Legal xác nhận nhãn AI đủ theo Điều 11 Luật Trí tuệ nhân tạo 134/2025/QH15
-- [ ] Câu tóm tắt phạm vi (`scopeSummary`, hiện trên offer của freelancer) chưa đổi theo phần khách sửa: cần AI viết lại, làm cùng R2
+- [~] Câu tóm tắt phạm vi (`scopeSummary`): khi khách trả lời câu hỏi, AI soạn lại cả đặc tả nên `scopeSummary` khớp đặc tả mới (HON-69). Còn lệch khi khách sửa tay từng dòng mà không qua AI
 - [ ] Nút Dừng chỉ dừng phía trình duyệt; job brief trên máy chủ vẫn chạy và vẫn tính vào hạn mức theo IP
 - [ ] Tạo đơn chưa có khoá chống trùng: mạng rớt sau khi máy chủ đã ghi rồi khách bấm lại sẽ ra hai đơn (có từ trước PR #52)
 - [ ] Chữ khách viết (yêu cầu gốc, dòng đặc tả đã sửa) đi thẳng vào CLAUDE.md của repo freelancer: cần đánh dấu là dữ liệu của khách, không phải chỉ dẫn (yêu cầu gốc đã như vậy từ trước PR #52)
