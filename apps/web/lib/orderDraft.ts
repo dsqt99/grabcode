@@ -7,23 +7,30 @@ import { isMenuItem, type MenuItemCode } from './pricing';
 
 const KEY = 'grabcode.orderDraft';
 
+/** A brief together with the request it was analysed from: the two always travel together (undo, reset, reload). */
+export interface BriefVersion {
+  brief: AIBrief;
+  prompt: string | null;
+}
+
 export interface OrderDraft {
-  /** The request the page was opened with (URL): a draft only comes back for the same request. */
+  /** The account and request the page was opened with: a draft only comes back for the same ones. */
   seed: string;
   prompt: string;
-  brief: AIBrief | null;
+  current: BriefVersion | null;
   /** The brief as the AI wrote it, for "Về bản AI soạn". */
-  aiBrief: AIBrief | null;
-  analyzedPrompt: string | null;
+  ai: BriefVersion | null;
   itemCode: MenuItemCode | null;
   /** The customer picked the pack themselves: a new analysis must not replace it. */
   itemChosen: boolean;
 }
 
-const briefOrNull = (v: unknown) => {
-  const r = AIBriefSchema.safeParse(v);
-  return r.success ? (r.data as AIBrief) : null;
-};
+// Re-validated: the saved shape may predate a deploy.
+function versionOrNull(v: unknown): BriefVersion | null {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const r = AIBriefSchema.safeParse(o.brief);
+  return r.success ? { brief: r.data as AIBrief, prompt: typeof o.prompt === 'string' ? o.prompt : null } : null;
+}
 
 export function loadDraft(seed: string): OrderDraft | null {
   try {
@@ -32,10 +39,8 @@ export function loadDraft(seed: string): OrderDraft | null {
     return {
       seed,
       prompt: d.prompt,
-      // Re-validated: the saved shape may predate a deploy.
-      brief: briefOrNull(d.brief),
-      aiBrief: briefOrNull(d.aiBrief),
-      analyzedPrompt: typeof d.analyzedPrompt === 'string' ? d.analyzedPrompt : null,
+      current: versionOrNull(d.current),
+      ai: versionOrNull(d.ai),
       itemCode: isMenuItem(d.itemCode) ? d.itemCode : null,
       itemChosen: d.itemChosen === true,
     };

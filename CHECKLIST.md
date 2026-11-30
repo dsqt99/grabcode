@@ -267,3 +267,7 @@ Nghiên cứu và 20 yêu cầu R1–R20: `docs/research/hon-67-uiux-ai-trung-ta
 - [ ] R2: AI hỏi lại tối đa 3 câu có lựa chọn bấm sẵn (cần contract + worker + core-api)
 - [ ] R4: danh sách bước AI đang làm, lấy từ tiến độ thật của brief-worker (hiện chỉ có đồng hồ giây và nút Dừng)
 - [ ] 👤 Legal xác nhận nhãn AI đủ theo Điều 11 Luật Trí tuệ nhân tạo 134/2025/QH15
+- [ ] Câu tóm tắt phạm vi (`scopeSummary`, hiện trên offer của freelancer) chưa đổi theo phần khách sửa: cần AI viết lại, làm cùng R2
+- [ ] Nút Dừng chỉ dừng phía trình duyệt; job brief trên máy chủ vẫn chạy và vẫn tính vào hạn mức theo IP
+- [ ] Tạo đơn chưa có khoá chống trùng: mạng rớt sau khi máy chủ đã ghi rồi khách bấm lại sẽ ra hai đơn (có từ trước PR #52)
+- [ ] Chữ khách viết (yêu cầu gốc, dòng đặc tả đã sửa) đi thẳng vào CLAUDE.md của repo freelancer: cần đánh dấu là dữ liệu của khách, không phải chỉ dẫn (yêu cầu gốc đã như vậy từ trước PR #52)

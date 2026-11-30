@@ -45,10 +45,17 @@ test('moveScope moves a line across and the freelancer guide follows', () => {
   assert.deepEqual(section(moved.claudeMdContent, 'Mốc bàn giao'), section(base.claudeMdContent, 'Mốc bàn giao'));
 });
 
-test('syncGuide rewrites a section at the end of the guide and skips a missing one', () => {
-  const brief = { ...base, claudeMdContent: '# Guide\n\n## Tiêu chí nghiệm thu\n- cũ', inScope: ['a'] };
-  const out = syncGuide(brief).claudeMdContent;
-  assert.equal(out, ['# Guide', '', '## Tiêu chí nghiệm thu', ...brief.acceptanceCriteria.map((c) => `- ${c.text}`)].join('\n'));
+test('syncGuide adds the sections a guide lacks: before the rules, or at the end', () => {
+  // The sample guide has no feature list and no acceptance list: both appear, ahead of "Quy tắc".
+  const added = addItem(base, 'features', 'Nút gọi điện').claudeMdContent;
+  assert.deepEqual(section(added, 'Tính năng chính'), [...base.features, 'Nút gọi điện'].map((s) => `- ${s}`));
+  assert.deepEqual(section(added, 'Tiêu chí nghiệm thu'), base.acceptanceCriteria.map((c) => `- ${c.text}`));
+  assert.ok(added.indexOf('## Tiêu chí nghiệm thu') < added.indexOf('## Quy tắc'));
+  assert.deepEqual(section(added, 'Quy tắc'), section(base.claudeMdContent, 'Quy tắc'));
+
+  const bare = syncGuide({ ...base, claudeMdContent: '# Guide\n\n## Tiêu chí nghiệm thu\n- cũ' }).claudeMdContent;
+  assert.deepEqual(section(bare, 'Tiêu chí nghiệm thu'), base.acceptanceCriteria.map((c) => `- ${c.text}`));
+  assert.deepEqual(section(bare, 'Ngoài phạm vi'), base.outOfScope.map((s) => `- ${s}`));
 });
 
 test('syncGuide is a no-op on a guide already in step', () => {

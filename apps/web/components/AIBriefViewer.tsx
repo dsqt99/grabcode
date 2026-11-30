@@ -225,7 +225,7 @@ export default function AIBriefViewer({ brief, analyzing, elapsed, onStop, onCha
               tone="text-teal-700"
               addLabel="Thêm mục"
               {...list('inScope')}
-              move={{ label: 'Chuyển ra ngoài phạm vi', run: (i) => onChange(moveScope(brief, 'inScope', i)) }}
+              move={brief.outOfScope.length < LIST_MAX ? { label: 'Chuyển ra ngoài phạm vi', run: (i) => onChange(moveScope(brief, 'inScope', i)) } : undefined}
             />
           </section>
           <section aria-label="Ngoài phạm vi">
@@ -237,7 +237,7 @@ export default function AIBriefViewer({ brief, analyzing, elapsed, onStop, onCha
               tone="text-stone-500"
               addLabel="Thêm mục"
               {...list('outOfScope')}
-              move={{ label: 'Đưa vào phạm vi', run: (i) => onChange(moveScope(brief, 'outOfScope', i)) }}
+              move={brief.inScope.length < LIST_MAX ? { label: 'Đưa vào phạm vi', run: (i) => onChange(moveScope(brief, 'outOfScope', i)) } : undefined}
             />
           </section>
         </div>

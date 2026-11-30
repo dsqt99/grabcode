@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_ORDER_VND, estimateOrder, normalizeVnPhone, payoutOf } from '@grabcode/contracts/schemas';
 import { eventBus, type AIBrief, type Order, type WaveOffer } from '@grabcode/contracts';
 import AIBriefViewer from '../../../components/AIBriefViewer';
@@ -13,7 +13,7 @@ import SupportContact from '../../../components/SupportContact';
 import { createOrder, ordersApiEnabled, requestBrief } from '../../../lib/api';
 import { useAuth } from '@grabcode/auth-ui';
 import { genBrief } from '../../../lib/brief';
-import { clearDraft, loadDraft, saveDraft } from '../../../lib/orderDraft';
+import { clearDraft, loadDraft, saveDraft, type BriefVersion } from '../../../lib/orderDraft';
 import { newOrderId, saveOrder } from '../../../lib/orderStore';
 import { FRAMEWORKS, MENU, daysLabel, formatVnd, getTemplate, isMenuItem, menuItemOf, type MenuItem, type MenuItemCode } from '../../../lib/pricing';
 import { suggestItem } from '../../../lib/suggestItem';
@@ -31,8 +31,8 @@ function NewOrder() {
   const templateId = sp.get('template');
   const framework = sp.get('framework') ?? FRAMEWORKS[0];
   const initialPrompt = sp.get('prompt') ?? '';
-  /** Identifies the request this page was opened with: a saved draft only comes back for the same one. */
-  const seed = `${initialPrompt}|${urlItem ?? ''}|${templateId ?? ''}`;
+  /** Account + request this page was opened with: a saved draft only comes back for the same ones. */
+  const seed = [me?.id ?? '', initialPrompt, urlItem ?? '', templateId ?? '', framework].join('|');
 
   const [prompt, setPrompt] = useState(initialPrompt);
   // HON-67 R1: the customer describes the job first; the pack is proposed from the description and stays changeable.
@@ -40,12 +40,16 @@ function NewOrder() {
   /** The pack came from the URL or the picker: a new analysis must not swap it. */
   const [itemChosen, setItemChosen] = useState(() => isMenuItem(urlItem));
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [brief, setBrief] = useState<AIBrief | null>(null);
-  /** The brief as the AI wrote it; `brief` is that plus the customer's edits. */
-  const [aiBrief, setAiBrief] = useState<AIBrief | null>(null);
-  const [history, setHistory] = useState<AIBrief[]>([]);
-  /** Prompt the shown brief was made from: editing the prompt afterwards locks the order until it is analyzed again. */
-  const [analyzedPrompt, setAnalyzedPrompt] = useState<string | null>(null);
+  /** The brief on screen (AI text plus the customer's edits) with the request it was analysed from. */
+  const [current, setCurrent] = useState<BriefVersion | null>(null);
+  /** The brief as the AI last wrote it. */
+  const [ai, setAi] = useState<BriefVersion | null>(null);
+  const [history, setHistory] = useState<BriefVersion[]>([]);
+  /** The saved draft has been looked up: from here on the page may write its own. */
+  const [hydrated, setHydrated] = useState(false);
+  const brief = current?.brief ?? null;
+  /** Request the shown brief was made from: a different request in the box locks the order until it is analysed again. */
+  const analyzedPrompt = current?.prompt ?? null;
   const [analyzing, setAnalyzing] = useState(true);
   const [elapsed, setElapsed] = useState(0);
   const [briefFailed, setBriefFailed] = useState(false);
@@ -63,19 +67,19 @@ function NewOrder() {
   useEffect(() => {
     let asked = prompt;
     // Brief on screen when this run starts (nothing can edit it while the analysis runs): goes to the undo history.
-    const before = brief;
+    const before = current;
     if (run === 0) {
       // Reload / back from login: what the customer typed and edited comes back, without a new AI call (HON-67 R8).
       const d = loadDraft(seed);
+      setHydrated(true);
       if (d) {
         asked = d.prompt;
         setPrompt(d.prompt);
         setItemCode(d.itemCode);
         setItemChosen(d.itemChosen);
-        if (d.brief) {
-          setBrief(d.brief);
-          setAiBrief(d.aiBrief ?? d.brief);
-          setAnalyzedPrompt(d.analyzedPrompt);
+        if (d.current) {
+          setCurrent(d.current);
+          setAi(d.ai ?? d.current);
           setAnalyzing(false);
           return;
         }
@@ -88,7 +92,8 @@ function NewOrder() {
     setAnalyzing(true);
     setBriefFailed(false);
     const suggested = suggestItem(asked);
-    if (run > 0 && !itemChosen && suggested) setItemCode(suggested);
+    // A proposal follows the request: no keyword in the new request means no proposal, the customer picks.
+    if (run > 0 && !itemChosen) setItemCode(suggested);
     const sampleItem = itemCode ?? suggested ?? MENU[0].code;
     const c = new AbortController();
     ctrl.current = c;
@@ -99,9 +104,9 @@ function NewOrder() {
         (b) => {
           if (c.signal.aborted) return;
           if (before) setHistory((h) => [...h, before].slice(-HISTORY_MAX));
-          setBrief(b);
-          setAiBrief(b);
-          setAnalyzedPrompt(asked);
+          const version = { brief: b, prompt: asked };
+          setCurrent(version);
+          setAi(version);
           setAnalyzing(false);
         },
         (err) => {
@@ -128,26 +133,33 @@ function NewOrder() {
   }, [analyzing, run]);
 
   useEffect(() => {
-    if (analyzing) return; // the first run may still be restoring a draft
-    saveDraft({ seed, prompt, brief, aiBrief, analyzedPrompt, itemCode, itemChosen });
-  }, [analyzing, seed, prompt, brief, aiBrief, analyzedPrompt, itemCode, itemChosen]);
+    if (!hydrated) return; // never overwrite a saved draft before it has been restored
+    saveDraft({ seed, prompt, current, ai, itemCode, itemChosen });
+  }, [hydrated, seed, prompt, current, ai, itemCode, itemChosen]);
 
   const stop = () => {
     ctrl.current?.abort();
     setAnalyzing(false);
   };
-  const changeBrief = (next: AIBrief) => {
-    if (!brief || next === brief) return;
-    setHistory((h) => [...h, brief].slice(-HISTORY_MAX));
-    setBrief(next);
+  /** Every change of the brief on screen goes through here, so "Hoàn tác" can always step back. */
+  const show = (next: BriefVersion) => {
+    if (!current) return;
+    setHistory((h) => [...h, current].slice(-HISTORY_MAX));
+    setCurrent(next);
   };
+  const changeBrief = (next: AIBrief) => {
+    if (current && next !== current.brief) show({ brief: next, prompt: current.prompt });
+  };
+  // Undo may step back across a re-analysis: the older brief returns with the request it was made from, and the
+  // "request changed" lock below then keeps an order from mixing one request with another request's brief.
   const undo = () => {
     const prev = history.at(-1);
     if (!prev) return;
     setHistory((h) => h.slice(0, -1));
-    setBrief(prev);
+    setCurrent(prev);
   };
-  const edited = !!brief && brief !== aiBrief;
+  // By content: a draft restored after a reload holds two separate copies of an unedited brief.
+  const edited = useMemo(() => !!current && !!ai && JSON.stringify(current.brief) !== JSON.stringify(ai.brief), [current, ai]);
 
   const tpl = getTemplate(templateId);
   const item = (menuItemOf(itemCode) ?? null) as (MenuItem & { code: MenuItemCode }) | null;
@@ -290,7 +302,7 @@ function NewOrder() {
               onChange={changeBrief}
               edited={edited}
               onUndo={history.length ? undo : undefined}
-              onReset={edited && aiBrief ? () => changeBrief(aiBrief) : undefined}
+              onReset={edited && ai ? () => show(ai) : undefined}
             />
           </div>
 
@@ -347,7 +359,10 @@ function NewOrder() {
           <SummaryList title="Bạn sẽ nhận được" items={brief.features} />
           <SummaryList title="Không bao gồm" items={brief.outOfScope} />
           <p>
-            Giá từ <strong className="text-stone-900">{formatVnd(item.fromPriceVnd)}</strong>, {daysLabel(item.days)}. {BRAND.name} báo giá chốt, bạn chỉ chuyển khoản sau khi thấy giá đó. Tiền được giữ tới khi bạn duyệt từng mốc.
+            Giá từ <strong className="text-stone-900">{formatVnd(item.fromPriceVnd)}</strong>, {daysLabel(item.days)}. {BRAND.name} báo giá chốt, bạn chỉ chuyển khoản sau khi thấy giá đó.
+          </p>
+          <p>
+            Tiền được {BRAND.name} giữ. Freelancer nhận tiền khi bạn duyệt từng mốc; mốc cuối chỉ được trả khi bạn nghiệm thu cả đơn.
           </p>
           <p className="font-semibold text-stone-900">Bước này chưa thu tiền.</p>
           {hasSupport && (

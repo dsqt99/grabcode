@@ -9,20 +9,32 @@ export const ITEM_MAX = 300;
 export const LIST_MAX = 12;
 
 const GUIDE_SECTIONS: [heading: string, items: (b: AIBrief) => string[]][] = [
+  ['Tính năng chính', (b) => b.features],
   ['Phạm vi', (b) => b.inScope],
   ['Ngoài phạm vi', (b) => b.outOfScope],
   ['Tiêu chí nghiệm thu', (b) => b.acceptanceCriteria.map((c) => c.text)],
 ];
+/** A section the guide lacks is added just before this one (the working rules), or at the end. */
+const GUIDE_TAIL = '## Quy tắc';
 
-/** Rewrites the bullet lists under the guide's scope / acceptance headings; a heading the guide lacks is left alone. */
+/**
+ * Rewrites the guide's feature / scope / acceptance lists from the brief, adding a section the guide does not have yet
+ * (the AI guide has no feature list): whatever the customer approved is what the freelancer's CLAUDE.md says.
+ */
 export function syncGuide(brief: AIBrief): AIBrief {
   const lines = brief.claudeMdContent.split('\n');
   for (const [heading, items] of GUIDE_SECTIONS) {
+    const bullets = items(brief).map((s) => `- ${s}`);
     const start = lines.indexOf(`## ${heading}`);
-    if (start < 0) continue;
+    if (start < 0) {
+      const tail = lines.indexOf(GUIDE_TAIL);
+      if (tail < 0) lines.push('', `## ${heading}`, ...bullets);
+      else lines.splice(tail, 0, `## ${heading}`, ...bullets, '');
+      continue;
+    }
     let end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
     if (end < 0) end = lines.length;
-    lines.splice(start + 1, end - start - 1, ...items(brief).map((s) => `- ${s}`), ...(end < lines.length ? [''] : []));
+    lines.splice(start + 1, end - start - 1, ...bullets, ...(end < lines.length ? [''] : []));
   }
   return { ...brief, claudeMdContent: lines.join('\n') };
 }
