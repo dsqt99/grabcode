@@ -252,3 +252,22 @@
 - [x] Thay menu 13 món bằng 8 gói demo của HON-60 trong `pricing.ts`; trần `MAX_ORDER_VND` 2.990.000 ở API (tạo đơn, báo giá), schema báo giá, admin và web; test.
 - [x] Câu hỏi mẫu trang chủ và "Dùng mẫu" theo 8 gói (mỗi câu chọn đúng gói).
 - [ ] 👤 Cọc 30% + chi 70/30 (HON-60 mục 3) chưa làm: cần đổi máy trạng thái FUNDED/ledger, chờ founder và luật sư (HON-24).
+
+## UI/UX lấy AI làm trung tâm, giai đoạn 1 (HON-67) — branch `feat/hon-67-ai-first-order-flow`
+
+Nghiên cứu và 20 yêu cầu R1–R20: `docs/research/hon-67-uiux-ai-trung-tam.md`.
+
+- [x] R1 (phần web): trang chủ chỉ còn ô mô tả, bỏ chọn gói trước và "Tuỳ chọn kỹ thuật"; `/order/new` đề xuất gói theo từ khoá (`lib/suggestItem.ts`), khách đổi được
+- [x] R3: sửa đặc tả từng dòng (sửa, bỏ, thêm, chuyển trong/ngoài phạm vi), Hoàn tác, Về bản AI soạn; bản hướng dẫn gửi freelancer tự cập nhật theo (`lib/briefEdit.ts`)
+- [x] R5: bước "Kiểm tra lại trước khi đặt đơn" bằng lời thường trước khi tạo đơn
+- [x] R6: nhãn "Do AI soạn", lối liên hệ người thật ở ô yêu cầu, ở thông báo lỗi và ở bước kiểm tra lại
+- [x] R7: bản CLAUDE.md đóng sẵn sau "Xem chi tiết kỹ thuật"
+- [x] R8: AI lỗi hoặc tải lại trang không làm mất yêu cầu và đặc tả đã sửa (`lib/orderDraft.ts`, sessionStorage); nút Dừng khi AI đang soạn
+- [ ] R1 (phần AI): brief-worker trả gói đề xuất kèm lý do, thay gợi ý theo từ khoá (cần contract + worker + core-api)
+- [ ] R2: AI hỏi lại tối đa 3 câu có lựa chọn bấm sẵn (cần contract + worker + core-api)
+- [ ] R4: danh sách bước AI đang làm, lấy từ tiến độ thật của brief-worker (hiện chỉ có đồng hồ giây và nút Dừng)
+- [ ] 👤 Legal xác nhận nhãn AI đủ theo Điều 11 Luật Trí tuệ nhân tạo 134/2025/QH15
+- [ ] Câu tóm tắt phạm vi (`scopeSummary`, hiện trên offer của freelancer) chưa đổi theo phần khách sửa: cần AI viết lại, làm cùng R2
+- [ ] Nút Dừng chỉ dừng phía trình duyệt; job brief trên máy chủ vẫn chạy và vẫn tính vào hạn mức theo IP
+- [ ] Tạo đơn chưa có khoá chống trùng: mạng rớt sau khi máy chủ đã ghi rồi khách bấm lại sẽ ra hai đơn (có từ trước PR #52)
+- [ ] Chữ khách viết (yêu cầu gốc, dòng đặc tả đã sửa) đi thẳng vào CLAUDE.md của repo freelancer: cần đánh dấu là dữ liệu của khách, không phải chỉ dẫn (yêu cầu gốc đã như vậy từ trước PR #52)

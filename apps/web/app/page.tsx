@@ -7,8 +7,8 @@ import { BRAND } from '@grabcode/contracts';
 
 
 const STEPS = [
-  { icon: 'edit_note', title: 'Chọn gói POC, ghi yêu cầu', text: 'Mô tả demo bạn cần bằng tiếng Việt: một tính năng chính, làm ngắn, chi phí nhỏ.' },
-  { icon: 'auto_awesome', title: 'AI soạn đặc tả & báo giá', text: 'AI chuyển mô tả thành đặc tả ngắn; báo giá chốt (dưới 3 triệu đồng) và mốc giao.' },
+  { icon: 'edit_note', title: 'Kể việc bạn cần', text: 'Mô tả demo bạn cần bằng tiếng Việt: một tính năng chính, làm ngắn, chi phí nhỏ.' },
+  { icon: 'auto_awesome', title: 'AI soạn đặc tả, đề xuất gói', text: `AI chuyển mô tả thành đặc tả ngắn và đề xuất gói demo, bạn sửa được từng dòng. ${BRAND.name} báo giá chốt (dưới 3 triệu đồng).` },
   { icon: 'qr_code_2', title: 'Thanh toán, tiền được giữ', text: `Quét VietQR, tiền được giữ ký quỹ trên ${BRAND.name}, chưa trả cho ai.` },
   { icon: 'inventory_2', title: 'Freelancer nhận đơn, giao demo', text: 'Freelancer nhận đơn trên chợ và giao demo chạy được. Bạn xem demo rồi duyệt mới giải ngân.' },
 ];
