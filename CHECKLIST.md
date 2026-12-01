@@ -307,5 +307,6 @@ Founder xem bản "trang chủ là chỗ sản phẩm chạy" và nhận xét v�
 - [x] Bản phác bấm được của chính sản phẩm khách tả, 6 kiểu màn hình (`components/home/LiveSketch.tsx`, `lib/sketchData.ts`): trang bán hàng, shop có giỏ, đặt lịch, chat, đồng bộ bảng, luồng app. Mọi thao tác chỉ đổi trạng thái trong trình duyệt, không gửi đi đâu; chú thích ghi rõ là bản phác AI dựng, chưa phải bản demo freelancer sẽ làm
 - [x] Khi máy chủ chưa trả `preview`, bản phác dựng từ các dòng đặc tả AI vừa soạn và chú thích nói đúng như vậy
 - [x] Thanh điều hướng ở trang chủ, các khối bên dưới và chân trang dùng cùng nền tối (`.nav-night`, `.night` trong `app/globals.css`); các trang khác giữ nguyên
-- [~] brief-worker soạn `preview`, core-api lưu và trả về: HON-74
+- [x] brief-worker soạn `preview`, core-api lưu và trả về: HON-74 (PR #66)
+- [x] Ô còn trống: hạt sáng viết ra câu ví dụ rồi biến thành hình sản phẩm, lần lượt 8 ví dụ; có nút dừng, tắt hẳn khi giảm chuyển động
 - [ ] Chưa kiểm trên điện thoại thật và máy Android yếu: 1.500 hạt trên điện thoại, 3.800 trên máy tính, chưa có số đo khung hình thật
