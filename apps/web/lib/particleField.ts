@@ -67,6 +67,7 @@ export class ParticleField {
 
   /** New canvas size in CSS pixels; points keep their relative place. */
   resize(w: number, h: number) {
+    if (!w || !h) return; // a stage that is not laid out yet: keep the last real size
     const first = this.w === 1 && this.h === 1;
     for (let i = 0; i < this.n; i++) {
       if (first) {
@@ -113,8 +114,8 @@ export class ParticleField {
     const start = Math.floor(Math.random() * this.n);
     for (let k = 0; k < want; k++) {
       const i = (start + k * 7919) % this.n; // a prime stride walks every index once for any n not divisible by it
-      const p = (k * 2654435761) % places | 0; // spread over the shape even when there are more points than places
-      const q = p < 0 ? p + places : p;
+      // In order while there are places left, so every part of the shape gets a point; random once it is covered.
+      const q = k < places ? k : Math.floor(Math.random() * places);
       this.tx[i] = points[q * 2] + (Math.random() - 0.5) * 1.5;
       this.ty[i] = points[q * 2 + 1] + (Math.random() - 0.5) * 1.5;
       this.held[i] = 1;
@@ -247,6 +248,17 @@ function inkPoints(ctx: CanvasRenderingContext2D, box: Box, step: number): Float
       if (data[(py * width + px) * 4 + 3] > 96) out.push(box.x + px, box.y + py);
     }
   }
+  ctx.canvas.width = 0; // read once: give the bitmap back now (Safari keeps few canvases alive)
+  // Shuffled, so a caller that takes the first k places gets them from all over the shape.
+  for (let i = (out.length >> 1) - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const ax = out[i * 2];
+    const ay = out[i * 2 + 1];
+    out[i * 2] = out[j * 2];
+    out[i * 2 + 1] = out[j * 2 + 1];
+    out[j * 2] = ax;
+    out[j * 2 + 1] = ay;
+  }
   return Float32Array.from(out);
 }
 
@@ -364,12 +376,12 @@ export function packPoints(code: MenuItemCode | null, box: Box, step = 3): Float
   if (!ctx) return new Float32Array(0);
   const s = (v: number) => (v * ph.w) / 100;
   ctx.strokeStyle = ctx.fillStyle = '#fff';
-  ctx.lineWidth = Math.max(2.5, s(2.6));
+  ctx.lineWidth = Math.max(step, s(2.6));
   ctx.lineJoin = ctx.lineCap = 'round';
   rr(ctx, s(3), s(3), s(94), s(184), s(15));
   ctx.stroke();
   ctx.fillRect(s(40), s(10), s(20), s(2.6));
-  ctx.lineWidth = Math.max(2, s(2.2));
+  ctx.lineWidth = Math.max(step, s(2.2)); // never thinner than the sampling step, or an edge can fall between rows
   if (code) GLYPH[code](ctx, s);
   else {
     ctx.setLineDash([s(5), s(5)]);
@@ -396,7 +408,16 @@ export function framePoints(box: Box, radius: number, step = 3): Float32Array {
  * wrapped at words). `baseline` is how far below the top of a line its baseline sits, measured in the page. The match
  * does not have to be exact: the real text fades as the light appears.
  */
-export function textPoints(text: string, box: Box, font: string, baseline: number, lineHeight: number, step = 2, centred = false): Float32Array {
+export function textPoints(
+  text: string,
+  box: Box,
+  font: string,
+  baseline: number,
+  lineHeight: number,
+  /** centred: the block sits in the middle of the box. scrolled: how far the text box is scrolled; lines above or below the box are cut off. */
+  o: { step?: number; centred?: boolean; scrolled?: number } = {},
+): Float32Array {
+  const { step = 2, centred = false, scrolled = 0 } = o;
   const ctx = offscreen(box.w, box.h);
   if (!ctx || !text.trim()) return new Float32Array(0);
   ctx.font = font;
@@ -415,7 +436,7 @@ export function textPoints(text: string, box: Box, font: string, baseline: numbe
     lines.push(line);
   }
   // centred: the block sits in the middle of the box (an example sentence on show), not where a text box starts.
-  const top = centred ? Math.max(0, (box.h - lines.length * lineHeight) / 2) : 0;
+  const top = centred ? Math.max(0, (box.h - lines.length * lineHeight) / 2) : -scrolled;
   if (centred) ctx.textAlign = 'center';
   lines.forEach((l, i) => ctx.fillText(l, centred ? box.w / 2 : 0, top + i * lineHeight + baseline));
   return inkPoints(ctx, box, step);

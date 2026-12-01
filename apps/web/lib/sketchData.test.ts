@@ -34,4 +34,7 @@ test('every pack has a screen; no pack falls back to the step-by-step screen', (
 test('priceOf reads the ways a Vietnamese price is written, and nothing else', () => {
   assert.deepEqual(['120.000đ', '120k', '1,2 triệu', '2tr', 'Giá 90.000 VND', '350,000'].map(priceOf), [120000, 120000, 1200000, 2000000, 90000, 350000]);
   assert.deepEqual(['Liên hệ', '', '3 màu', 'Miễn phí'].map(priceOf), [null, null, null, null]);
+  // A unit letter inside a word is not a unit, and the number that has a unit wins over an earlier bare one.
+  assert.deepEqual(['Túi 5kg', '2 đôi', 'Tối đa 3 trang'].map(priceOf), [null, null, null]);
+  assert.deepEqual(['Combo 2 trà sữa - 55k', 'Hộp 6 trái · 90k', '60 phút · 250.000đ', '12.5k'].map(priceOf), [55000, 90000, 250000, 12500]);
 });

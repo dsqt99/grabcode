@@ -29,25 +29,32 @@ interface ScreenProps {
 const BTN = 'inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100';
 const GHOST = 'inline-flex min-h-[40px] items-center justify-center rounded-full px-3 text-[13px] font-semibold text-stone-700 underline underline-offset-2';
 
-/** What every screen ends on: it worked, and nothing really happened. */
+/**
+ * What every screen ends on: it worked, and nothing really happened. The second part is said on the screen itself,
+ * every time: the caption under the phone is often off screen when the customer gets here.
+ */
 function Done({ a, title, lines, again, onAgain }: { a: Look; title: string; lines: string[]; again: string; onAgain: () => void }) {
+  const head = useRef<HTMLParagraphElement>(null);
+  // The button that was pressed is gone: the focus moves to the outcome, which a screen reader then reads.
+  useEffect(() => head.current?.focus({ preventScroll: true }), []);
   return (
     <div className="home-rise flex flex-col items-center px-4 py-8 text-center">
       <span className={`grid h-12 w-12 place-items-center rounded-full ${a.soft}`}>
         <span className="material-symbols-outlined" aria-hidden>check</span>
       </span>
-      <p className="mt-3 font-display text-[15px] font-bold text-stone-900">{title}</p>
+      <p ref={head} tabIndex={-1} className="mt-3 font-display text-[15px] font-bold text-stone-900 outline-none">{title}</p>
       {lines.map((l) => (
         <p key={l} className="mt-1 break-words text-[13px] text-stone-600">{l}</p>
       ))}
-      <button type="button" onClick={onAgain} className={`${GHOST} mt-3`}>{again}</button>
+      <p className="mt-3 rounded-lg bg-stone-100 px-3 py-2 text-[12px] text-stone-700">Đây là bản phác: chưa có gì được đặt, giữ chỗ hay gửi đi.</p>
+      <button type="button" onClick={onAgain} className={`${GHOST} mt-2`}>{again}</button>
     </div>
   );
 }
 
 function Landing({ d, a }: ScreenProps) {
   const [done, setDone] = useState(false);
-  if (done) return <Done a={a} title="Đã nhận yêu cầu của bạn" lines={['Trên bản thật, tin này sẽ về Zalo của chủ shop.']} again="Xem lại trang" onAgain={() => setDone(false)} />;
+  if (done) return <Done a={a} title="Màn hình sau khi khách bấm nút" lines={[`Khách vừa bấm "${d.cta}".`]} again="Xem lại trang" onAgain={() => setDone(false)} />;
   return (
     <div className="space-y-3 p-3">
       <div className={`grid h-28 place-items-center rounded-2xl bg-linear-to-br ${a.grad} px-3 text-center`}>
@@ -74,14 +81,14 @@ function Shop({ d, a }: ScreenProps) {
   const [done, setDone] = useState(false);
   const total = cart.reduce((s, i) => s + (priceOf(d.items[i].detail) ?? 0), 0);
   if (done) {
-    return <Done a={a} title={`Đã đặt ${cart.length} món`} lines={[total > 0 ? `Tạm tính ${formatVnd(total)}, trả khi nhận hàng.` : 'Trả khi nhận hàng.']} again="Mua tiếp" onAgain={() => (setCart([]), setDone(false))} />;
+    return <Done a={a} title={`Giỏ có ${cart.length} món`} lines={total > 0 ? [`Tạm tính ${formatVnd(total)}.`] : []} again="Mua tiếp" onAgain={() => (setCart([]), setDone(false))} />;
   }
   return (
     <div className="p-3">
       <ul className="grid grid-cols-2 gap-2">
         {d.items.map((it, i) => (
           <li key={`${i}-${it.name}`} className="flex flex-col rounded-xl bg-white p-2 ring-1 ring-stone-200">
-            <span className={`grid h-14 place-items-center rounded-lg font-display text-xl font-extrabold ${a.soft}`} aria-hidden>{it.name.charAt(0).toUpperCase()}</span>
+            <span className={`grid h-14 place-items-center rounded-lg font-display text-xl font-extrabold ${a.soft}`} aria-hidden>{([...it.name][0] ?? '').toUpperCase()}</span>
             <span className="mt-1.5 line-clamp-2 break-words text-[12px] font-semibold leading-tight text-stone-900">{it.name}</span>
             {it.detail && <span className={`mt-0.5 break-words text-[12px] font-bold ${a.text}`}>{it.detail}</span>}
             <button type="button" onClick={() => setCart((c) => [...c, i])} aria-label={`Thêm ${it.name} vào giỏ`} className={`mt-auto inline-flex min-h-[40px] items-center justify-center rounded-full text-[12px] font-semibold ${a.soft}`}>
@@ -118,7 +125,7 @@ function Booking({ d, a }: ScreenProps) {
   const [done, setDone] = useState(false);
   const pick = (on: boolean) => (on ? `${a.solid}` : 'bg-white text-stone-800 ring-1 ring-stone-200');
   if (done && service !== null && day !== null && slot !== null) {
-    return <Done a={a} title="Đã giữ chỗ cho bạn" lines={[d.items[service].name, `${days[day]} lúc ${SLOTS[slot]}`]} again="Đặt lịch khác" onAgain={() => (setService(null), setDay(null), setSlot(null), setDone(false))} />;
+    return <Done a={a} title="Lịch khách vừa chọn" lines={[d.items[service].name, `${days[day]} lúc ${SLOTS[slot]}`]} again="Chọn lịch khác" onAgain={() => (setService(null), setDay(null), setSlot(null), setDone(false))} />;
   }
   return (
     <div className="space-y-3 p-3">
@@ -127,8 +134,9 @@ function Booking({ d, a }: ScreenProps) {
         <div className="space-y-1.5">
           {d.items.map((it, i) => (
             <button key={`${i}-${it.name}`} type="button" aria-pressed={service === i} onClick={() => setService(i)} className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-semibold ${pick(service === i)}`}>
-              <span className="min-w-0 break-words">{it.name}</span>
-              {it.detail && <span className="shrink-0 text-[12px] opacity-90">{it.detail}</span>}
+              <span className="min-w-0 flex-1 break-words">{it.name}</span>
+              {/* A long detail (the contract allows 120 characters) wraps in its own column instead of squeezing the name. */}
+              {it.detail && <span className="max-w-[45%] break-words text-right text-[12px] opacity-90">{it.detail}</span>}
             </button>
           ))}
         </div>
@@ -166,8 +174,14 @@ function Chat({ d, a }: ScreenProps) {
   /** The answer to the last question is still "being typed". */
   const [typing, setTyping] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  const chips = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'nearest' });
+    if (!asked.length) return; // nothing asked yet: do not scroll the page to the phone on mount
+    // Only the phone's own screen scrolls: scrollIntoView would also move the page.
+    const screen = end.current?.closest('[data-screen]');
+    if (screen) screen.scrollTop = screen.scrollHeight;
+    // The question that was pressed is gone from the list: the focus goes to the next thing to press.
+    if (!typing && document.activeElement === document.body) chips.current?.querySelector('button')?.focus({ preventScroll: true });
   }, [asked, typing]);
   useEffect(() => {
     if (!typing) return;
@@ -183,12 +197,12 @@ function Chat({ d, a }: ScreenProps) {
         {asked.map((i, k) => (
           <div key={i} className="space-y-2">
             <p className={`ml-auto w-fit max-w-[85%] break-words rounded-2xl rounded-br-md px-3 py-2 text-[13px] ${a.solid}`}>{d.items[i].name}</p>
-            {typing && k === asked.length - 1 ? <p className={`${bot} text-stone-500`}>Đang trả lời…</p> : <p className={bot}>{d.items[i].detail || 'Mình đã ghi lại, chủ shop sẽ trả lời bạn sớm.'}</p>}
+            {typing && k === asked.length - 1 ? <p className={`${bot} text-stone-600`}>Đang trả lời…</p> : <p className={bot}>{d.items[i].detail || '(Bản phác chưa có câu trả lời mẫu cho câu này.)'}</p>}
           </div>
         ))}
         <div ref={end} />
       </div>
-      <div className="mt-3 space-y-1.5">
+      <div ref={chips} className="mt-3 space-y-1.5">
         {left.slice(0, 3).map((i) => (
           <button key={i} type="button" disabled={typing} onClick={() => (setAsked((q) => [...q, i]), setTyping(true))} className={`flex min-h-[40px] w-full items-center rounded-full px-3 text-left text-[13px] font-semibold ${a.soft}`}>
             <span className="line-clamp-2 break-words">{d.items[i].name}</span>
@@ -219,7 +233,7 @@ function Rows({ d, a }: ScreenProps) {
               <tr key={`${i}-${it.name}`} className="border-t border-stone-200 align-top">
                 <td className="break-words px-2 py-1.5 font-semibold text-stone-900">{it.name}</td>
                 <td className="break-words px-2 py-1.5 text-stone-600">{it.detail}</td>
-                <td className={`px-2 py-1.5 ${a.text}`}><span className="material-symbols-outlined text-[16px]!" aria-label="Đã đồng bộ">check_circle</span></td>
+                <td className={`px-2 py-1.5 ${a.text}`}><span className="material-symbols-outlined text-[16px]!" role="img" aria-label="Đã đồng bộ">check_circle</span></td>
               </tr>
             ))}
           </tbody>
@@ -255,7 +269,7 @@ function Flow({ d, a }: ScreenProps) {
           <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= at ? a.solid : 'bg-stone-200'}`} />
         ))}
       </div>
-      <div key={at} className="home-rise mt-4 flex-1">
+      <div key={at} className="home-rise mt-4 flex-1" aria-live="polite">
         <p className={`text-[12px] font-bold uppercase tracking-wide ${a.text}`}>Bước {at + 1}/{n}</p>
         <p className="mt-1 break-words font-display text-lg font-extrabold leading-tight text-stone-900">{it.name}</p>
         {it.detail && <p className="mt-2 break-words text-[13px] text-stone-600">{it.detail}</p>}
@@ -282,7 +296,7 @@ export default function LiveSketch({ data, className = '' }: { data: SketchData;
           <p className="mt-0.5 line-clamp-2 break-words text-[12px] opacity-90">{data.tagline}</p>
         </div>
         {/* tabIndex: a scrolling area must be reachable by keyboard. key: new content starts the screen again. */}
-        <div key={`${data.kind}|${data.brand}|${data.items.length}`} tabIndex={0} role="group" aria-label={`Màn hình bản phác của ${data.brand}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px]">
+        <div key={`${data.kind}|${data.brand}|${data.items.length}`} data-screen tabIndex={0} role="group" aria-label={`Màn hình bản phác của ${data.brand}`} className="min-h-0 flex-1 overflow-y-auto">
           <Screen d={data} a={a} />
         </div>
       </div>

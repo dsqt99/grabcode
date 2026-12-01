@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BRAND } from '@grabcode/contracts';
 import { MAX_ORDER_VND, type BriefStage } from '@grabcode/contracts/schemas';
 import { useAuth } from '@grabcode/auth-ui';
@@ -57,8 +57,16 @@ export default function HomeStage() {
   const [beat, setBeat] = useState<0 | 1>(0);
   /** Reduced motion: nothing moves by itself, so the example is shown as the product only. Known after mount. */
   const [calm, setCalm] = useState(false);
-  /** The customer paused the rotating examples (WCAG 2.2.2: content that moves by itself can be stopped). */
+  /** The customer stopped the motion (WCAG 2.2.2: what moves by itself can be paused): examples, light and glows all stand still. */
   const [paused, setPaused] = useState(false);
+  /** Nothing may move: asked for by the system setting or by the customer. Read by the animation loop through `quietNow`. */
+  const quiet = calm || paused;
+  const quietNow = useRef(false);
+  quietNow.current = quiet;
+  /** Bumped to send the focus back to the box once it is on the page again (it is not there while the AI works). */
+  const [toBox, setToBox] = useState(0);
+  /** The request as it was sent to the AI (the box may be edited meanwhile). */
+  const [sent, setSent] = useState('');
   const [phase, setPhase] = useState<Phase>('compose');
   const [trouble, setTrouble] = useState<Trouble>(null);
   /** The sentence is on screen as light, not yet pulled in. */
@@ -78,6 +86,7 @@ export default function HomeStage() {
   const formEl = useRef<HTMLDivElement>(null);
   const deviceEl = useRef<HTMLDivElement>(null);
   const resultTitle = useRef<HTMLHeadingElement>(null);
+  const workingTitle = useRef<HTMLHeadingElement>(null);
   const field = useRef<ParticleField | null>(null);
   /** Draws one still frame (reduced motion has no animation loop). */
   const still = useRef<() => void>(() => {});
@@ -89,10 +98,10 @@ export default function HomeStage() {
 
   // Empty box: the page shows what it does with one example after another. Stops as soon as the customer is in the box.
   const idleShow = phase === 'compose' && !text;
-  const rotating = idleShow && !focused && !paused;
+  const rotating = idleShow && !focused && !quiet;
   useEffect(() => setCalm(reducedMotion()), []);
   useEffect(() => {
-    if (!rotating || calm) return;
+    if (!rotating) return;
     const id = setTimeout(
       () => {
         if (beat === 0) return setBeat(1);
@@ -102,9 +111,9 @@ export default function HomeStage() {
       beat === 0 ? WORDS_MS : SHAPE_MS,
     );
     return () => clearTimeout(id);
-  }, [rotating, calm, beat, example]);
+  }, [rotating, beat, example]);
   /** The light is spelling the example sentence right now. */
-  const showWords = rotating && !calm && beat === 0;
+  const showWords = rotating && beat === 0;
 
   // Real seconds since the AI started; no made-up progress.
   useEffect(() => {
@@ -118,9 +127,17 @@ export default function HomeStage() {
   useEffect(() => () => ctrl.current?.abort(), []);
 
   // A new spec is on screen: keyboard and screen-reader users land on it (the heading exists only after the commit).
+  // Not before the sentence has gone: until then the box is still what is on screen.
   useEffect(() => {
-    if (ready) resultTitle.current?.focus({ preventScroll: true });
-  }, [ready, result]);
+    if (ready && !dissolving) resultTitle.current?.focus({ preventScroll: true });
+  }, [ready, dissolving, result]);
+  useEffect(() => {
+    if (toBox) box.current?.focus();
+  }, [toBox]);
+  // The box the customer typed in is replaced while the AI works: the focus it held goes to the heading that says so.
+  useEffect(() => {
+    if (analyzing && !dissolving && document.activeElement === document.body) workingTitle.current?.focus({ preventScroll: true });
+  }, [analyzing, dissolving]);
 
   /** Pack by keywords of what is in the box right now (no AI). */
   const guess = useMemo(() => suggestItem(text), [text]);
@@ -147,7 +164,6 @@ export default function HomeStage() {
     const ctx = c?.getContext('2d');
     if (!c || !host || !ctx) return;
     const small = window.innerWidth < 640;
-    const reduce = reducedMotion();
     const f = new ParticleField(small ? 1500 : 3800);
     field.current = f;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -178,20 +194,21 @@ export default function HomeStage() {
       raf = requestAnimationFrame(loop);
       const gap = now - last;
       last = now;
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || quietNow.current) return;
       f.step(Math.min(0.033, gap / 1000));
       f.draw(ctx);
-      // A device that cannot hold about 35 frames a second for a full second gets fewer points, as often as it takes.
-      // A single long gap (tab switched back, a big layout) is not counted.
+      // A device that stays under about 24 frames a second for well over a second gets fewer points, as often as it
+      // takes. A screen that runs at 30 on purpose (low power mode) is left alone, and so is a single long gap (tab
+      // switched back, a big layout).
       if (gap < 250) pace += (gap - pace) * 0.1;
-      slow = pace > 28 ? slow + 1 : 0;
-      if (slow > 40) {
+      slow = pace > 42 ? slow + 1 : 0;
+      if (slow > 45) {
         f.thin();
         slow = 0;
         pace = 16;
       }
     };
-    if (!reduce) raf = requestAnimationFrame(loop);
+    raf = requestAnimationFrame(loop);
     // The light moves away from a mouse; touch has no hover, a finger would only hide it.
     const move = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
@@ -237,26 +254,27 @@ export default function HomeStage() {
         const size = a.w < 420 ? 21 : 30;
         const w = Math.min(a.w - 24, 470);
         f.setMode('drift');
-        f.form(textPoints(`“${MENU[example].sampleQuestion}”`, { x: a.x + (a.w - w) / 2, y: a.y, w, h: a.h }, `800 ${size}px "Plus Jakarta Sans", sans-serif`, size * 1.02, size * 1.4, 2, true), 0.85);
+        f.form(textPoints(`“${MENU[example].sampleQuestion}”`, { x: a.x + (a.w - w) / 2, y: a.y, w, h: a.h }, `800 ${size}px "Plus Jakarta Sans", sans-serif`, size * 1.02, size * 1.4, { centred: true }), 0.85);
       } else {
         f.setMode('drift');
         f.form(packPoints(shownCode, { x: a.x + 8, y: a.y + 8, w: a.w - 16, h: a.h - 16 }), 0.72);
       }
     }
-    if (reducedMotion()) still.current();
-  }, [analyzing, ready, dissolving, shownCode, showWords, example, layout]);
+    if (quiet) still.current();
+  }, [analyzing, ready, dissolving, shownCode, showWords, example, layout, quiet]);
 
-  /** The customer's sentence turns into light exactly where it stands. */
-  const dissolve = () => {
+  /** The customer's sentence turns into light exactly where it stands. false = it could not be drawn. */
+  const placeSentence = () => {
     const f = field.current;
     const el = box.current;
-    if (!f || !el || reducedMotion()) return false;
+    if (!f || !el) return false;
     const cs = getComputedStyle(el);
     const size = parseFloat(cs.fontSize);
     const b = boxOf(el);
     const padX = parseFloat(cs.paddingLeft);
     const padY = parseFloat(cs.paddingTop);
-    const inner = { x: b.x + padX, y: b.y + padY - el.scrollTop, w: el.clientWidth - padX - parseFloat(cs.paddingRight), h: Math.max(el.scrollHeight, b.h) };
+    // Only the lines the box shows: a long request scrolls inside its two rows.
+    const inner = { x: b.x + padX, y: b.y + padY, w: el.clientWidth - padX - parseFloat(cs.paddingRight), h: el.clientHeight - padY - parseFloat(cs.paddingBottom) };
     const line = parseFloat(cs.lineHeight) || size * 1.5;
     // Where the browser really puts the baseline of a line in this font: asked of the page, not worked out from metrics.
     const probe = document.createElement('div');
@@ -265,12 +283,21 @@ export default function HomeStage() {
     document.body.appendChild(probe);
     const baseline = probe.lastElementChild!.getBoundingClientRect().top - probe.getBoundingClientRect().top;
     probe.remove();
-    const pts = textPoints(el.value, inner, `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, baseline, line);
+    const pts = textPoints(el.value, inner, `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, baseline, line, { scrolled: el.scrollTop });
     if (!pts.length) return false;
     f.setMode('drift');
     f.appearOn(pts, 0.55);
     return true;
   };
+  // After the commit that started the run: the error box and anything else that left the page has already moved the
+  // text box to where it will stand while the sentence is light.
+  useLayoutEffect(() => {
+    if (!dissolving) return;
+    if (!placeSentence()) return setDissolving(false);
+    const id = setTimeout(() => setDissolving(false), DISSOLVE_MS);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dissolving]);
 
   const run = () => {
     if (!canSubmit || analyzing) return;
@@ -287,10 +314,8 @@ export default function HomeStage() {
     ctrl.current = c;
     const asked = text;
     const t0 = Date.now();
-    if (dissolve()) {
-      setDissolving(true);
-      setTimeout(() => setDissolving(false), DISSOLVE_MS);
-    }
+    setSent(asked);
+    setDissolving(!quiet);
     setPhase('analyzing');
     setTrouble(null);
     setStage(null);
@@ -300,7 +325,7 @@ export default function HomeStage() {
     }).then(
       (o) => {
         if (c.signal.aborted) return;
-        if (!o) return setPhase('compose');
+        if (!o) return edit('');
         setResult({ ...o, prompt: asked, seconds: Math.max(1, Math.round((Date.now() - t0) / 1000)) });
         setPhase('ready');
         // The heading takes the focus and is read out: the status line must not repeat the title.
@@ -309,8 +334,8 @@ export default function HomeStage() {
       (err) => {
         if (c.signal.aborted) return; // stopped by the customer
         console.warn('AI brief failed:', err);
-        setPhase('compose');
         setTrouble((err as { status?: number }).status === 429 ? 'quota' : 'failed');
+        edit(''); // back in the box with the request, where the alert is read out
       },
     );
   };
@@ -320,8 +345,8 @@ export default function HomeStage() {
     ctrl.current?.abort();
     setDissolving(false);
     setPhase('compose');
-    setAnnounce(say);
-    requestAnimationFrame(() => box.current?.focus());
+    if (say) setAnnounce(say);
+    setToBox((n) => n + 1);
   };
 
   const proceed = () => {
@@ -338,7 +363,7 @@ export default function HomeStage() {
   const compact = focused || !!text;
 
   return (
-    <section ref={stageEl} id="dispatch" aria-labelledby="home-title" className="home-night relative isolate scroll-mt-16 overflow-clip text-white">
+    <section ref={stageEl} id="dispatch" aria-labelledby="home-title" data-still={quiet ? '' : undefined} className="home-night relative isolate scroll-mt-16 overflow-clip text-white">
       {/* Decoration only: slow glow, a faint grid, and the field of light on top of them. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         <div className="home-glow home-glow-a" />
@@ -348,6 +373,13 @@ export default function HomeStage() {
       <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 -z-10 h-full w-full" />
 
       <div className="mx-auto flex min-h-[calc(100svh-6rem)] max-w-7xl flex-col px-4 pb-10 pt-4 md:px-8 lg:pb-14 lg:pt-8">
+        {/* First thing in the stage, so it is reached before anything that moves. Not offered when the system already asks for no motion. */}
+        {!calm && (
+          <button type="button" onClick={() => setPaused((p) => !p)} className="mb-1 inline-flex min-h-[44px] items-center gap-1.5 self-end rounded-full px-3 text-xs font-semibold text-stone-300 hover:bg-white/10 hover:text-white">
+            <span className="material-symbols-outlined text-[18px]!" aria-hidden>{paused ? 'play_arrow' : 'pause'}</span>
+            {paused ? 'Bật lại chuyển động' : 'Dừng chuyển động'}
+          </button>
+        )}
         <TodayStrip />
         <p className="sr-only" role="status">{analyzing ? (doing ? `Bước hiện tại: ${doing.label}` : 'AI đang soạn đặc tả.') : announce}</p>
 
@@ -365,7 +397,7 @@ export default function HomeStage() {
                 <p className="mt-4 max-w-sm text-center text-sm text-stone-300">
                   <span className="mb-1.5 inline-flex min-h-[28px] items-center gap-1 rounded-full bg-brand-400/20 px-2.5 font-display text-xs font-semibold text-brand-100">
                     <span className="material-symbols-outlined text-[16px]!" aria-hidden>smart_toy</span>
-                    Bản phác do AI dựng trong {result!.seconds} giây
+                    {sketch.fromAi ? `Bản phác do AI dựng trong ${result!.seconds} giây` : 'Bản phác dựng từ đặc tả AI vừa soạn'}
                   </span>
                   <span className="block">
                     Bấm thử như dùng thật. {sketch.fromAi ? 'Tên, giá và nội dung do AI tự đặt để minh hoạ' : 'Nội dung lấy từ các dòng đặc tả AI vừa soạn'}; đây chưa phải bản demo freelancer sẽ làm, và không có gì được gửi đi khi bạn bấm.
@@ -386,7 +418,8 @@ export default function HomeStage() {
                 )}
               </div>
             )}
-            {phase === 'compose' && (
+            {/* Stays while the sentence is light (showBox), so nothing above the text box moves at that moment. */}
+            {showBox && (
               <div className="mt-2 max-w-sm text-center">
                 <p className="text-sm text-stone-300">
                   <span className="font-display text-xs font-semibold uppercase tracking-wide text-brand-200">{!text ? 'Ví dụ' : shownItem ? 'Có vẻ bạn cần' : 'Chưa khớp từ khoá nào'}</span>
@@ -399,16 +432,11 @@ export default function HomeStage() {
                 </p>
                 <p className="mt-1 text-xs text-stone-400">
                   {!text
-                    ? `Khách kể: "${MENU[example].sampleQuestion}"`
+                    ? `Câu mẫu: "${MENU[example].sampleQuestion}"`
                     : shownItem
                       ? 'Hình trên là đoán theo từ khoá bạn gõ, chưa phải AI.'
                       : 'AI sẽ đọc kỹ khi bạn nhấn Enter.'}
                 </p>
-                {idleShow && !focused && (
-                  <button type="button" onClick={() => setPaused((p) => !p)} aria-pressed={paused} className="mt-1 inline-flex min-h-[44px] items-center gap-1 px-3 text-xs font-semibold text-brand-200 underline underline-offset-2 hover:text-white motion-reduce:hidden">
-                    {paused ? 'Xem tiếp ví dụ' : 'Dừng đổi ví dụ'}
-                  </button>
-                )}
               </div>
             )}
           </div>
@@ -433,7 +461,7 @@ export default function HomeStage() {
                 <p id="idea-notice" className={`text-xs leading-5 text-stone-400 ${compact ? 'mt-1 lg:mt-5' : 'mt-5'}`}>
                   Bạn đang trao đổi với AI, không phải người thật. {AI_DATA_NOTICE}
                 </p>
-                <div className="home-line mt-2 flex items-end gap-2" data-state={dissolving ? 'busy' : focused || text ? 'awake' : 'calm'}>
+                <div className="home-line mt-2 flex items-end gap-2" data-state={dissolving ? 'busy' : focused ? 'awake' : 'calm'}>
                   <label htmlFor="idea" className="sr-only">Bạn muốn làm gì?</label>
                   <textarea
                     ref={box}
@@ -450,14 +478,16 @@ export default function HomeStage() {
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
                     onKeyDown={(e) => {
-                      // Enter sends, Shift+Enter breaks the line; never while a Vietnamese IME is still composing a word.
-                      if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+                      // Enter sends, Shift+Enter breaks the line; never while a Vietnamese IME is still composing a word
+                      // (Safari reports the Enter that commits a composition with keyCode 229 and isComposing false).
+                      if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
                       e.preventDefault();
                       run();
                     }}
                     placeholder="Kể bằng lời thường điều bạn cần…"
                     aria-describedby="idea-notice idea-help"
-                    className={`block min-h-[72px] w-full resize-none rounded-none border-0 bg-transparent px-0 py-2 text-lg leading-7 text-white transition-opacity duration-300 placeholder:text-stone-500 focus:ring-0 md:text-xl md:leading-8 ${dissolving ? 'text-transparent caret-transparent' : ''}`}
+                    // The two text colours are exclusive: with both classes present the white one wins and the sentence never fades.
+                    className={`block min-h-[72px] w-full resize-none rounded-none border-0 bg-transparent px-0 py-2 text-lg leading-7 transition-colors duration-200 placeholder:text-stone-400 focus:ring-0 md:text-xl md:leading-8 ${dissolving ? 'text-transparent caret-transparent' : 'text-white'}`}
                   />
                   <button
                     type="button"
@@ -498,6 +528,7 @@ export default function HomeStage() {
                     <button
                       key={m.code}
                       type="button"
+                      disabled={dissolving}
                       onClick={() => {
                         setPrompt(m.sampleQuestion);
                         box.current?.focus();
@@ -511,8 +542,8 @@ export default function HomeStage() {
               </>
             ) : analyzing ? (
               <div>
-                <h2 className="font-display text-2xl font-extrabold text-white md:text-3xl">AI đang soạn đặc tả từ lời bạn kể…</h2>
-                <blockquote className="mt-3 border-l-2 border-brand-300/60 pl-3 text-base text-stone-300">{text}</blockquote>
+                <h2 ref={workingTitle} tabIndex={-1} className="font-display text-2xl font-extrabold text-white md:text-3xl">AI đang soạn đặc tả từ lời bạn kể…</h2>
+                <blockquote className="mt-3 border-l-2 border-brand-300/60 pl-3 text-base text-stone-300">{sent}</blockquote>
                 {steps && (
                   <ol className="mt-5 space-y-2 text-sm" aria-label="Các bước AI đang làm">
                     {steps.map((x) => (

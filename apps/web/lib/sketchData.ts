@@ -74,19 +74,21 @@ export function sketchData(o: {
   };
 }
 
-/** "120.000đ", "120k", "1,2 triệu" -> đồng; null when the text holds no price (the shop sketch then counts items only). */
+const PRICE = /(\d+(?:[.,]\d+)*)\s*(?:(k|nghìn|ngàn|tr|triệu|đ|vnd|vnđ)(?![\p{L}\p{N}]))?/giu;
+
+/**
+ * "120.000đ", "120k", "1,2 triệu" -> đồng; null when the text holds no price (the shop sketch then counts items only).
+ * A unit only counts when no letter follows it ("5kg", "2 đôi", "3 trang" are not prices), and a number with a unit
+ * is preferred over an earlier bare one ("Combo 2 ly · 55k" is 55.000 đ).
+ */
 export function priceOf(detail: string): number | null {
-  const t = detail.toLowerCase().replace(/\s+/g, '');
-  const m = t.match(/(\d+(?:[.,]\d+)*)(k|nghìn|ngàn|tr|triệu|đ|vnd|vnđ)?/);
-  if (!m) return null;
-  const unit = m[2] ?? '';
-  if (unit === 'tr' || unit === 'triệu') {
-    const n = Number(m[1].replace(',', '.'));
-    return Number.isFinite(n) && n > 0 ? Math.round(n * 1_000_000) : null;
-  }
-  const n = Number(m[1].replace(/[.,]/g, ''));
-  if (!Number.isFinite(n) || n <= 0) return null;
-  if (unit === 'k' || unit === 'nghìn' || unit === 'ngàn') return n * 1000;
-  // A bare small number in a price column means thousands ("120" = 120.000 đ); a unit or a large number is taken as is.
-  return unit || n >= 1000 ? n : null;
+  const found = [...detail.toLowerCase().matchAll(PRICE)].map((m) => ({ num: m[1], unit: m[2] ?? '' }));
+  const pick = found.find((f) => f.unit) ?? found.find((f) => Number(f.num.replace(/[.,]/g, '')) >= 1000);
+  if (!pick) return null;
+  const { num, unit } = pick;
+  // "1,2 triệu" and "12.5k" carry a decimal; "120.000" carries thousands separators.
+  const decimal = /^\d+[.,]\d{1,2}$/.test(num) ? Number(num.replace(',', '.')) : null;
+  const whole = Number(num.replace(/[.,]/g, ''));
+  const n = unit === 'tr' || unit === 'triệu' ? (decimal ?? whole) * 1_000_000 : unit === 'k' || unit === 'nghìn' || unit === 'ngàn' ? (decimal ?? whole) * 1000 : whole;
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
