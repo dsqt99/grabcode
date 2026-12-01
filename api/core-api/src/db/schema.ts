@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, bigserial, boolean, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { AIBrief } from '@grabcode/contracts';
-import { BRIEF_STAGES, type BriefAnswer, type BriefQuestion, type CoderProfileDetails, type NotificationPrefs, type RefundAccount, type Sandbox } from '@grabcode/contracts/schemas';
+import { BRIEF_STAGES, type BriefAnswer, type BriefPreview, type BriefQuestion, type CoderProfileDetails, type NotificationPrefs, type RefundAccount, type Sandbox } from '@grabcode/contracts/schemas';
 
 export const core = pgSchema('core');
 
@@ -20,6 +20,8 @@ export const briefJobs = core.table('brief_jobs', {
   questions: jsonb('questions').$type<BriefQuestion[]>(),
   answers: jsonb('answers').$type<BriefAnswer[]>(),
   stage: text('stage', { enum: BRIEF_STAGES }),
+  // HON-67 home: content of the clickable sketch, checked again on write; null on older jobs and when the AI gave none.
+  preview: jsonb('preview').$type<BriefPreview>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { AIBriefSchema, type BriefStage } from '@grabcode/contracts/schemas';
+import { AIBriefSchema, BRIEF_PREVIEW_ACCENTS, type BriefStage } from '@grabcode/contracts/schemas';
 import { generate, type LlmConfig } from './llm';
 
 const DRAFT = {
@@ -18,6 +18,13 @@ const DRAFT = {
   recommendedItem: 'DEMO_BOOKING',
   recommendReason: 'Vì bạn nói spa cần đặt lịch nên chọn gói đặt lịch hẹn.',
   questions: [1, 2, 3, 4, 5].map((n) => ({ text: `Câu ${n}?`, options: ['Có', 'Không'] })),
+  preview: {
+    brand: 'Spa Hoa Sen',
+    tagline: 'Thư giãn giữa phố',
+    items: [{ name: 'Gội đầu dưỡng sinh', detail: '150.000đ' }, { name: 'Massage chân', detail: '200.000đ' }, { name: 'Chăm sóc da', detail: '350.000đ' }],
+    cta: 'Đặt lịch',
+    accent: 'NEON',
+  },
 };
 
 const req = { jobId: '00000000-0000-4000-8000-000000000000', prompt: 'Spa cần đặt lịch', tier: 'STANDARD' as const, templateId: null, framework: 'Next.js' };
@@ -151,4 +158,44 @@ test('the endpoint is asked for a pack AND questions: the three extra keys are r
   // The parser stays lenient: an old-style answer without the three keys is still a valid draft.
   const { recommendedItem: _a, recommendReason: _b, questions: _c, ...old } = DRAFT as Record<string, unknown>;
   assert.equal(DraftParser.safeParse(old).success, true);
+});
+
+// ---- HON-67 home: preview ----
+test('preview: sanitised into the result (bad accent -> cobalt), also when the customer answered', async () => {
+  await withServer((_b, res) => sse(res, JSON.stringify(DRAFT)), async (cfg) => {
+    for (const data of [req, { ...req, answers: [{ question: 'Có thanh toán không?', answer: 'Không' }] }]) {
+      const out = await generate(cfg, data, () => {});
+      assert.equal(out.preview?.brand, 'Spa Hoa Sen');
+      assert.equal(out.preview?.accent, 'cobalt');
+      assert.equal(out.preview?.items.length, 3);
+    }
+  });
+});
+
+test('preview: missing or malformed in the model output = null, the brief is unaffected', async () => {
+  const { preview: _p, ...noPreview } = DRAFT;
+  for (const body of [noPreview, { ...DRAFT, preview: 'Spa Hoa Sen' }, { ...DRAFT, preview: { ...DRAFT.preview, items: [] } }]) {
+    await withServer((_b, res) => sse(res, JSON.stringify(body)), async (cfg) => {
+      const out = await generate(cfg, req, () => {});
+      assert.equal(out.preview, null);
+      AIBriefSchema.parse(out.brief);
+      assert.equal(out.recommendation?.itemCode, 'DEMO_BOOKING');
+    });
+  }
+});
+
+test('the endpoint is asked for preview, required, with all its fields required and the accent list, written last', async () => {
+  await withServer((_b, res) => plain(res, JSON.stringify(DRAFT)), async (cfg, bodies) => {
+    await generate({ ...cfg, stream: false }, req, () => {});
+    type S = { required: string[]; properties: Record<string, S & { enum?: string[]; items?: S }> };
+    const schema = (bodies[0].response_format as { json_schema: { schema: S } }).json_schema.schema;
+    assert.ok(schema.required.includes('preview'));
+    assert.equal(Object.keys(schema.properties).at(-1), 'preview');
+    const p = schema.properties.preview;
+    assert.deepEqual([...p.required].sort(), ['accent', 'brand', 'cta', 'items', 'tagline']);
+    assert.deepEqual(p.properties.accent.enum, [...BRIEF_PREVIEW_ACCENTS]);
+    assert.deepEqual([...p.properties.items.items!.required].sort(), ['detail', 'name']);
+    const system = (bodies[0].messages as { role: string; content: string }[]).find((m) => m.role === 'system')!.content;
+    assert.match(system, /preview/);
+  });
 });

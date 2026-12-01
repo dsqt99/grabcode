@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { AIBrief } from '@grabcode/contracts';
 import {
   BRIEF_STAGES,
+  BriefPreviewSchema,
   MAX_BRIEF_QUESTIONS,
   SUBJECTS,
   briefStageRank,
@@ -32,6 +33,8 @@ const toDto = (r: Row): BriefJob => ({
   recommendation: r.recommendedItem && r.recommendReason ? { itemCode: r.recommendedItem as BriefRecommendation['itemCode'], reason: r.recommendReason } : null,
   questions: r.questions ?? [],
   stage: r.stage ?? null,
+  // Only a finished brief has a sketch; rows from before HON-67 have none (null).
+  preview: r.status === 'READY' ? (r.preview ?? null) : null,
   error: r.error,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
@@ -97,10 +100,12 @@ export class BriefsService {
   async markReady(
     jobId: string,
     brief: AIBrief,
-    extra: { recommendation?: BriefRecommendation | null; questions?: BriefQuestion[] } = {},
+    extra: { recommendation?: BriefRecommendation | null; questions?: BriefQuestion[]; preview?: unknown } = {},
   ): Promise<void> {
     const [job] = await this.db.select({ answers: briefJobs.answers }).from(briefJobs).where(eq(briefJobs.id, jobId));
     const questions = job?.answers?.length ? [] : (extra.questions ?? []).slice(0, MAX_BRIEF_QUESTIONS);
+    // The worker already checked it; checked again here, a bad sketch is dropped and never blocks the brief.
+    const preview = BriefPreviewSchema.safeParse(extra.preview);
     await this.db
       .update(briefJobs)
       .set({
@@ -110,6 +115,7 @@ export class BriefsService {
         recommendReason: extra.recommendation?.reason ?? null,
         // A job made from answers never asks again, and 3 is the cap, whatever a worker sent (also checked in the worker).
         questions: questions.length ? questions : null,
+        preview: preview.success ? preview.data : null,
         updatedAt: sql`now()` }) // DB clock, same source as createdAt
       .where(and(eq(briefJobs.id, jobId), eq(briefJobs.status, 'PENDING')));
   }

@@ -2,12 +2,17 @@ import { z } from 'zod';
 import type { AIBrief } from '@grabcode/contracts';
 import {
   BRIEF_OPTIONS_MAX,
+  BRIEF_PREVIEW_ACCENTS,
+  BRIEF_PREVIEW_ITEMS_MAX,
+  BRIEF_PREVIEW_ITEMS_MIN,
+  BriefPreviewSchema,
   BRIEF_OPTIONS_MIN,
   BriefQuestionSchema,
   BriefRecommendationSchema,
   MAX_BRIEF_QUESTIONS,
   menuItemOf,
   renderGuide,
+  type BriefPreview,
   type BriefQuestion,
   type BriefRecommendation,
   type BriefRequestedEvent,
@@ -33,8 +38,24 @@ export const BriefDraftSchema = z.object({
     .array(z.object({ text: z.string(), options: z.array(z.string()) }))
     .optional()
     .describe('Tối đa 3 câu hỏi về chỗ mô tả còn thiếu, mỗi câu 2-4 lựa chọn ngắn. Mảng rỗng nếu mô tả đã đủ rõ'),
+  // HON-67 home: last of all, so the spec and the reported steps come first. Read as anything: a missing or malformed
+  // preview never makes the draft invalid, sanitizePreview() decides what is kept. The model is shown PreviewDraftSchema.
+  preview: z.unknown().optional(),
 });
 export type BriefDraft = z.infer<typeof BriefDraftSchema>;
+
+/** The shape of `preview` the model is asked to write (only sent to the endpoint, never used to parse its answer). */
+export const PreviewDraftSchema = z
+  .object({
+    brand: z.string().describe('Tên tiệm hoặc sản phẩm của khách, tối đa 40 ký tự'),
+    tagline: z.string().describe('Một dòng ngắn dưới tên, tối đa 90 ký tự'),
+    items: z
+      .array(z.object({ name: z.string().describe('Tối đa 60 ký tự'), detail: z.string().describe('Tối đa 120 ký tự') }))
+      .describe('3-6 mục màn hình liệt kê'),
+    cta: z.string().describe('Chữ trên nút chính, tối đa 30 ký tự'),
+    accent: z.enum(BRIEF_PREVIEW_ACCENTS).describe('Màu của bản phác'),
+  })
+  .describe('Nội dung minh hoạ cho bản phác sản phẩm của khách');
 
 const WEIGHTS = [20, 50, 30];
 const DEFAULT_MILESTONES = [
@@ -123,6 +144,39 @@ export function sanitizeExtras(
     }
   }
   return { recommendation: rec.success ? rec.data : null, questions };
+}
+
+// Control characters and bidi overrides would let the model's text break the layout or read differently than it is.
+const CONTROL = /[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu;
+const line = (t: unknown, max: number) =>
+  typeof t === 'string'
+    ? t.replace(CONTROL, ' ').replace(/\s+/g, ' ').trim().slice(0, max).replace(/[\uD800-\uDBFF]$/, '').trim()
+    : '';
+
+/**
+ * HON-67 home: the clickable sketch content, reduced to what the contract allows. Never throws: anything unusable gives
+ * null and the brief itself is unaffected.
+ *  - text: whitespace folded, control characters removed, cut at the contract's maximum length;
+ *  - items: an item without a name is dropped, more than 6 are cut to 6, fewer than 3 = no preview at all;
+ *  - accent: outside BRIEF_PREVIEW_ACCENTS = 'cobalt';
+ *  - the result must pass BriefPreviewSchema, otherwise null.
+ */
+export function sanitizePreview(raw: unknown): BriefPreview | null {
+  try {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const p = raw as Record<string, unknown>;
+    const items = (Array.isArray(p.items) ? (p.items as unknown[]) : [])
+      .map((it) => (it && typeof it === 'object' ? (it as Record<string, unknown>) : {}))
+      .map((it) => ({ name: line(it.name, 60), detail: line(it.detail, 120) }))
+      .filter((it) => it.name)
+      .slice(0, BRIEF_PREVIEW_ITEMS_MAX);
+    if (items.length < BRIEF_PREVIEW_ITEMS_MIN) return null;
+    const accent = (BRIEF_PREVIEW_ACCENTS as readonly unknown[]).includes(p.accent) ? p.accent : 'cobalt';
+    const parsed = BriefPreviewSchema.safeParse({ brand: line(p.brand, 40), tagline: line(p.tagline, 90), items, cta: line(p.cta, 30), accent });
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }
 
 // ---- HON-69 R4: which step the model is really on, read from its streamed JSON ----

@@ -162,6 +162,13 @@
       "when": 1796098310711,
       "tag": "0022_hon73_order_idempotency",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796129870631,
+      "tag": "0023_hon74_brief_preview",
+      "breakpoints": true
     }
   ]
 }
