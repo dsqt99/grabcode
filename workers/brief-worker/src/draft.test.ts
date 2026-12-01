@@ -28,6 +28,8 @@ test('assembleBrief always yields 3 milestones weighted 20/50/30 and a contract-
   assert.equal(brief.milestones[0].title, 'only one');
   assert.equal(brief.title, 'Đặc tả kỹ thuật: Cafe Booking');
   assert.deepEqual(brief.acceptanceCriteria.map((a) => a.id), ['ac-1', 'ac-2']);
+  // HON-68: the freelancer's guide says it was drafted by an AI, before any of the spec.
+  assert.match(brief.claudeMdContent.split('\n')[1], /^> Bản đặc tả này do AI soạn/);
   AIBriefSchema.parse(brief);
 });
 
