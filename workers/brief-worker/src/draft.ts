@@ -27,8 +27,8 @@ export const BriefDraftSchema = z.object({
     .describe('Đúng 3 mốc: M1 khởi tạo/schema, M2 core logic, M3 polish UI & deploy sandbox'),
   // HON-69. These keys come last and are optional: an old-style answer without them is still a valid draft.
   // Lenient on purpose (plain strings, no max): the model's output is not trusted, sanitizeExtras() decides what is kept.
-  recommendedItem: z.string().optional().describe('Mã gói phù hợp nhất, chọn đúng một mã trong danh sách gói'),
-  recommendReason: z.string().optional().describe('Một câu lý do bằng lời thường, dạng "Vì bạn nói … nên …"'),
+  recommendedItem: z.string().optional().describe('Mã gói phù hợp nhất, chọn đúng một mã trong danh sách gói. Chuỗi rỗng chỉ khi không gói nào hợp'),
+  recommendReason: z.string().optional().describe('Một câu lý do bằng lời thường, dạng "Vì bạn nói … nên …". Chuỗi rỗng khi không chọn gói'),
   questions: z
     .array(z.object({ text: z.string(), options: z.array(z.string()) }))
     .optional()

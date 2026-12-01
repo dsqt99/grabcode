@@ -35,7 +35,10 @@ Ngoài đặc tả, hãy:
 Danh sách gói:
 ${MENU.map((m) => `- ${m.code}: ${m.name}. ${m.scope}`).join('\n')}`;
 
-const DRAFT_JSON_SCHEMA = z.toJSONSchema(BriefDraftSchema);
+// What the endpoint is asked for. The three HON-69 keys are REQUIRED here, although the parser (BriefDraftSchema) still
+// accepts an answer without them: left optional, the real model wrote either a pack or questions, never both (staging,
+// 12 of 12 tries, also after the prompt said the two are independent). An empty string / empty array means "none".
+const DRAFT_JSON_SCHEMA = z.toJSONSchema(BriefDraftSchema.required({ recommendedItem: true, recommendReason: true, questions: true }));
 
 const userContent = (data: BriefRequestedEvent['data']) =>
   `Gói: ${data.tier}\nFramework: ${data.framework}\nTemplate: ${data.templateId ?? 'không'}\n<customer_request>\n${data.prompt}\n</customer_request>` +
