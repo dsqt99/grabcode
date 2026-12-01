@@ -107,6 +107,26 @@ class StreamUnsupported extends Error {}
 
 export class NonRetryable extends Error {}
 
+export const DEFAULT_BASE_URL = 'https://vllm.anm05.com/v1';
+export const DEFAULT_MODEL = 'qwen-3.6-35b-a3b';
+
+/**
+ * Endpoint settings from the environment. The env files ship `LLM_BASE_URL=` and `LLM_MODEL=` empty, so an empty value
+ * means "use the default" exactly like a missing one (with `??` an empty base URL made every job fail with
+ * "Failed to parse URL from /chat/completions").
+ * `configured` is false when neither a base URL nor a key was given: the AI brief is not set up on this machine, and the
+ * customer's text must not be sent to the default endpoint just to be rejected there.
+ */
+export function llmEnv(env: Record<string, string | undefined>) {
+  const apiKey = env.LLM_API_KEY || '';
+  return {
+    baseUrl: (env.LLM_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, ''),
+    model: env.LLM_MODEL || DEFAULT_MODEL,
+    apiKey,
+    configured: !!(env.LLM_BASE_URL || apiKey),
+  };
+}
+
 // Network, timeout, 429/5xx, bad JSON, DB/NATS errors: retry. Other 4xx (auth, bad request): fail fast.
 export const isRetryable = (err: unknown) => !(err instanceof NonRetryable);
 
