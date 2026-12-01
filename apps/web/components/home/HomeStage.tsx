@@ -171,13 +171,25 @@ export default function HomeStage() {
     seen.observe(host);
     let raf = 0;
     let last = performance.now();
+    /** Smoothed time between frames, and how many frames in a row were too slow. */
+    let pace = 16;
+    let slow = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.033, (now - last) / 1000);
+      const gap = now - last;
       last = now;
       if (!visible || document.hidden) return;
-      f.step(dt);
+      f.step(Math.min(0.033, gap / 1000));
       f.draw(ctx);
+      // A device that cannot hold about 35 frames a second for a full second gets fewer points, as often as it takes.
+      // A single long gap (tab switched back, a big layout) is not counted.
+      if (gap < 250) pace += (gap - pace) * 0.1;
+      slow = pace > 28 ? slow + 1 : 0;
+      if (slow > 40) {
+        f.thin();
+        slow = 0;
+        pace = 16;
+      }
     };
     if (!reduce) raf = requestAnimationFrame(loop);
     // The light moves away from a mouse; touch has no hover, a finger would only hide it.
@@ -344,8 +356,11 @@ export default function HomeStage() {
           <div className="order-1 flex min-w-0 flex-col items-center lg:order-2">
             {ready && sketch ? (
               <>
-                <div ref={deviceEl} className="home-materialize">
-                  <LiveSketch data={sketch} />
+                {/* The light is placed around this box; the phone inside it is still scaling in, so it has its own element. */}
+                <div ref={deviceEl}>
+                  <div className="home-materialize">
+                    <LiveSketch data={sketch} />
+                  </div>
                 </div>
                 <p className="mt-4 max-w-sm text-center text-sm text-stone-300">
                   <span className="mb-1.5 inline-flex min-h-[28px] items-center gap-1 rounded-full bg-brand-400/20 px-2.5 font-display text-xs font-semibold text-brand-100">

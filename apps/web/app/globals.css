@@ -286,7 +286,7 @@
 :is(.home-night, .nav-night, .night) :focus-visible { outline: 2px solid #bad1ff; outline-offset: 2px; --tw-ring-color: #bad1ff; --tw-ring-offset-color: #060b1f; }
 /* The line fills with light when the box has the focus, and the result heading only takes the focus so a screen
    reader starts there: neither needs a box drawn around it. */
-.home-night .home-line textarea:focus-visible, .home-night h2[tabindex='-1']:focus-visible { outline: none; }
+.home-night .home-line textarea:focus-visible, .home-night h2[tabindex='-1']:focus-visible { outline: none; box-shadow: none; }
 /* Inside the sketch phone the screen is light again. */
 .home-night .home-device :focus-visible { outline-color: #0a38a8; --tw-ring-color: #0a38a8; --tw-ring-offset-color: #fff; }
 .home-glow { position: absolute; border-radius: 9999px; will-change: transform; }

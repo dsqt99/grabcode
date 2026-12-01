@@ -17,7 +17,8 @@ export type FieldMode = 'drift' | 'vortex';
 const COLORS = ['#8db2ff', '#67e8f9', '#dce8ff'];
 
 export class ParticleField {
-  readonly n: number;
+  /** Points in use. Starts at the full count and only goes down, when the device cannot keep up (see `thin`). */
+  private n: number;
   private x: Float32Array;
   private y: Float32Array;
   private vx: Float32Array;
@@ -50,6 +51,18 @@ export class ParticleField {
     this.held = new Uint8Array(count);
     this.seed = new Float32Array(count);
     for (let i = 0; i < count; i++) this.seed[i] = Math.random();
+  }
+
+  get count() {
+    return this.n;
+  }
+
+  /**
+   * The device cannot keep up: carry on with fewer points. The ones dropped simply stop being moved and drawn. Never
+   * below a few hundred: under that the shapes stop reading as shapes.
+   */
+  thin(factor = 0.7) {
+    this.n = Math.max(400, Math.floor(this.n * factor));
   }
 
   /** New canvas size in CSS pixels; points keep their relative place. */
