@@ -271,6 +271,6 @@ Nghiên cứu và 20 yêu cầu R1–R20: `docs/research/hon-67-uiux-ai-trung-ta
 - [ ] 👤 Luật sư có chứng chỉ xác nhận: nguyên văn tiếng Việt Điều 11 và Điều 18 Nghị định 142; ranh giới "công bố" / "nội bộ"; hệ thống thuộc diện chuyển tiếp (hạn 1/3/2027) hay áp dụng ngay. Ghi nhớ HON-68 mới đọc được bản dịch tiếng Anh và bản tóm tắt
 - [ ] 👤 Founder xác nhận máy chủ `LLM_BASE_URL` của production do ai vận hành và đặt ở đâu; thông báo dưới ô nhập cố ý chưa ghi "của Ai Code AI" cho tới khi có xác nhận này. Chính sách bảo vệ dữ liệu cá nhân vẫn là mục [Chờ founder cung cấp] trong Điều khoản
 - [~] Câu tóm tắt phạm vi (`scopeSummary`): khi khách trả lời câu hỏi, AI soạn lại cả đặc tả nên `scopeSummary` khớp đặc tả mới (HON-69). Còn lệch khi khách sửa tay từng dòng mà không qua AI
-- [ ] Nút Dừng chỉ dừng phía trình duyệt; job brief trên máy chủ vẫn chạy và vẫn tính vào hạn mức theo IP
+- [x] Nút Dừng huỷ cả job trên máy chủ (HON-73): `POST /v1/briefs/:id/cancel` → `CANCELLED`, trả lại 1 lượt hạn mức 20/giờ cho IP gọi huỷ, kết quả worker tới sau bị bỏ qua; id job (UUID ngẫu nhiên) là quyền huỷ, như GET. Thêm trần 60 job/giờ/IP tính cả job đã huỷ vì worker chưa ngắt cuộc gọi LLM đang chạy (chưa làm)
 - [ ] Tạo đơn chưa có khoá chống trùng: mạng rớt sau khi máy chủ đã ghi rồi khách bấm lại sẽ ra hai đơn (có từ trước PR #52)
 - [ ] Chữ khách viết (yêu cầu gốc, dòng đặc tả đã sửa) đi thẳng vào CLAUDE.md của repo freelancer: cần đánh dấu là dữ liệu của khách, không phải chỉ dẫn (yêu cầu gốc đã như vậy từ trước PR #52)

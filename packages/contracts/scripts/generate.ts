@@ -124,7 +124,22 @@ write('openapi/core-api.openapi.json', {
         responses: {
           '202': { description: 'Accepted', content: json('BriefJob') },
           '400': { description: 'Validation error', content: json('ErrorResponse') },
-          '429': { description: 'Too many briefs from this IP (20 per hour), retry later', content: json('ErrorResponse') },
+          '429': {
+            description: 'Too many briefs from this IP (20 per hour not counting cancelled jobs, 60 per hour counting them), retry later',
+            content: json('ErrorResponse'),
+          },
+        },
+      },
+    },
+    '/v1/briefs/{id}/cancel': {
+      post: {
+        operationId: 'cancelBriefJob',
+        summary:
+          'Customer pressed "Dừng" (HON-73). PENDING -> CANCELLED and the per-IP slot is given back; a later worker result is ignored. A finished job is returned unchanged. Public: the random job id is the permission, as for GET.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          '200': { description: 'The job after the call', content: json('BriefJob') },
+          '404': { description: 'Not found', content: json('ErrorResponse') },
         },
       },
     },

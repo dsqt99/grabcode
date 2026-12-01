@@ -7,7 +7,7 @@ export const core = pgSchema('core');
 
 export const briefJobs = core.table('brief_jobs', {
   id: uuid('id').primaryKey().defaultRandom(),
-  status: text('status', { enum: ['PENDING', 'READY', 'FAILED'] }).notNull().default('PENDING'),
+  status: text('status', { enum: ['PENDING', 'READY', 'FAILED', 'CANCELLED'] }).notNull().default('PENDING'),
   prompt: text('prompt').notNull(),
   tier: text('tier', { enum: ['EXPRESS', 'STANDARD', 'PRO', 'TEMPLATE'] }).notNull(),
   templateId: text('template_id'),
