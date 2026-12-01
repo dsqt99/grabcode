@@ -46,7 +46,46 @@
             }
           },
           "429": {
-            "description": "Too many briefs from this IP (20 per hour), retry later",
+            "description": "Too many briefs from this IP (20 per hour not counting cancelled jobs, 60 per hour counting them), retry later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/briefs/{id}/cancel": {
+      "post": {
+        "operationId": "cancelBriefJob",
+        "summary": "Customer pressed \"Dừng\" (HON-73). PENDING -> CANCELLED and the per-IP slot is given back; a later worker result is ignored. A finished job is returned unchanged. Public: the random job id is the permission, as for GET.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job after the call",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefJob"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -4376,7 +4415,8 @@
             "enum": [
               "PENDING",
               "READY",
-              "FAILED"
+              "FAILED",
+              "CANCELLED"
             ]
           },
           "prompt": {
@@ -5087,6 +5127,11 @@
           "acceptTerms": {
             "type": "boolean",
             "const": true
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
         "required": [

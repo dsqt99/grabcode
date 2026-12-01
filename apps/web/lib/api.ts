@@ -36,14 +36,27 @@ export async function requestBrief(
 ): Promise<BriefOutcome | null> {
   if (!API_URL || !input.prompt.trim()) return null;
   let job = await call('/v1/briefs', signal, { method: 'POST', body: JSON.stringify(input) });
-  const deadline = Date.now() + TIMEOUT_MS;
-  while (job.status === 'PENDING') {
-    if (job.stage) onStage?.(job.stage);
-    if (Date.now() > deadline) throw new Error('brief timeout');
-    await sleep(POLL_MS, signal);
-    job = await call(`/v1/briefs/${job.id}`, signal);
+  // HON-73: "Dừng" (or a newer run taking over) also cancels the job on the server, so it stops counting against the
+  // IP quota and its late result is dropped. Best effort: a failed cancel only means the job runs out as before.
+  const id = job.id;
+  const cancel = () => void fetch(`${API_URL}/v1/briefs/${id}/cancel`, { method: 'POST', credentials: 'include', keepalive: true }).catch(() => {});
+  if (signal.aborted) {
+    cancel();
+    signal.throwIfAborted();
   }
-  if (job.status === 'FAILED' || !job.brief) throw new Error(job.error ?? 'brief failed');
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    const deadline = Date.now() + TIMEOUT_MS;
+    while (job.status === 'PENDING') {
+      if (job.stage) onStage?.(job.stage);
+      if (Date.now() > deadline) throw new Error('brief timeout');
+      await sleep(POLL_MS, signal);
+      job = await call(`/v1/briefs/${job.id}`, signal);
+    }
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
+  if (job.status !== 'READY' || !job.brief) throw new Error(job.error ?? 'brief failed');
   return { brief: job.brief, recommendation: job.recommendation ?? null, questions: job.questions ?? [] };
 }
 

@@ -155,6 +155,12 @@ export class OrdersService {
 
   async create(user: UserRow, input: z.output<typeof OrderCreateSchema>): Promise<OrderDto> {
     if (!user.roles.includes('CUSTOMER')) throw new ForbiddenException({ message: 'Missing CUSTOMER role' });
+    // HON-73: a retry returns the order its first try made, before any check that only applies to a new order.
+    const byKey = input.idempotencyKey ? and(eq(orders.customerUserId, user.id), eq(orders.idempotencyKey, input.idempotencyKey)) : undefined;
+    if (byKey) {
+      const [prev] = await this.load(byKey);
+      if (prev) return prev;
+    }
     // P0-5: ops must be able to call / Zalo the customer, so the first order asks for a Vietnamese mobile number.
     const phone = input.phone ?? (user.phone && normalizeVnPhone(user.phone));
     if (!phone) throw new BadRequestException({ message: 'A Vietnamese mobile number is required', issues: [{ path: ['phone'], message: 'Required' }] });
@@ -168,7 +174,6 @@ export class OrdersService {
     // customer string lands in the marked customer-data region whatever the request body says.
     const brief = { ...reviewed, claudeMdContent: renderGuide({ title, tier: input.tier, framework: input.framework, prompt: input.prompt, brief: reviewed }) };
     const id = await this.db.transaction(async (tx) => {
-      if (phone !== user.phone) await tx.update(users).set({ phone, updatedAt: sql`now()` }).where(eq(users.id, user.id));
       const [row] = await tx
         .insert(orders)
         .values({
@@ -183,8 +188,18 @@ export class OrdersService {
           priceVnd: est.priceVnd,
           payoutVnd: payoutOf(est.priceVnd),
           etaHours: est.etaHours,
+          idempotencyKey: input.idempotencyKey ?? null,
         })
+        // HON-73: the unique (customer, key) index decides, so two concurrent retries still make one order.
+        .onConflictDoNothing({ target: [orders.customerUserId, orders.idempotencyKey] })
         .returning();
+      if (!row) {
+        // A concurrent request with the same key committed first (only a non-null key can conflict): hand that order back.
+        const [prev] = await tx.select({ id: orders.id }).from(orders).where(byKey);
+        return prev.id;
+      }
+      // Only a new order saves the phone: a retry never changes the profile.
+      if (phone !== user.phone) await tx.update(users).set({ phone, updatedAt: sql`now()` }).where(eq(users.id, user.id));
       await emit(tx, row, null);
       return row.id;
     });

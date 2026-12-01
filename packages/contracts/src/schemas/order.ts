@@ -69,6 +69,11 @@ export const OrderCreateSchema = z.object({
   phone: VnPhoneSchema.optional(),
   /** The customer ticked "I agree to the terms and the refund policy" (P0-9). */
   acceptTerms: z.literal(true),
+  /**
+   * Client-made key, one per "Kiểm tra lại trước khi đặt đơn" step (HON-73): a retry with the same key returns the order
+   * already created for this customer instead of a second one. Optional so older clients keep working.
+   */
+  idempotencyKey: z.uuid().optional(),
 });
 
 /** Minimum length of the customer's note when asking for changes after delivery. */

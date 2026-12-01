@@ -77,7 +77,23 @@ export class BriefsService {
     return row && toDto(row);
   }
 
-  // Both result handlers only touch PENDING rows, so redelivered events are no-ops (idempotent).
+  /**
+   * "Dừng" (HON-73): PENDING -> CANCELLED. `cancelled` is true only for the call that made the change, so the caller
+   * gives the IP quota back once. A finished job (READY / FAILED / CANCELLED) is returned unchanged; unknown id -> undefined.
+   * The worker's LLM call is not interrupted: its result arrives later and is ignored, like any result for a non-PENDING job.
+   */
+  async cancel(id: string): Promise<{ job: BriefJob; cancelled: boolean } | undefined> {
+    const [row] = await this.db
+      .update(briefJobs)
+      .set({ status: 'CANCELLED', updatedAt: sql`now()` })
+      .where(and(eq(briefJobs.id, id), eq(briefJobs.status, 'PENDING')))
+      .returning();
+    if (row) return { job: toDto(row), cancelled: true };
+    const job = await this.get(id);
+    return job && { job, cancelled: false };
+  }
+
+  // Result handlers only touch PENDING rows, so redelivered events and results for cancelled jobs are no-ops (idempotent).
   async markReady(
     jobId: string,
     brief: AIBrief,
