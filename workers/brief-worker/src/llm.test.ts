@@ -122,3 +122,19 @@ test('429 / 5xx stays retryable, other 4xx on a non-stream call fails fast', asy
     await assert.rejects(generate(cfg, req, () => {}), /LLM 401/);
   });
 });
+
+// ---- HON-67: empty values in the env file ----
+import { DEFAULT_BASE_URL, DEFAULT_MODEL, llmEnv } from './llm';
+
+test('llmEnv: empty LLM_BASE_URL / LLM_MODEL fall back to the defaults, like missing ones', () => {
+  for (const env of [{ LLM_BASE_URL: '', LLM_MODEL: '', LLM_API_KEY: 'k' }, { LLM_API_KEY: 'k' }]) {
+    assert.deepEqual(llmEnv(env), { baseUrl: DEFAULT_BASE_URL, model: DEFAULT_MODEL, apiKey: 'k', configured: true });
+  }
+  assert.equal(llmEnv({ LLM_BASE_URL: 'http://llm.local/v1/', LLM_MODEL: 'm' }).baseUrl, 'http://llm.local/v1');
+});
+
+test('llmEnv: no key and no base URL = not configured; a keyless endpoint named on purpose is', () => {
+  assert.equal(llmEnv({ LLM_BASE_URL: '', LLM_API_KEY: '' }).configured, false);
+  assert.equal(llmEnv({}).configured, false);
+  assert.equal(llmEnv({ LLM_BASE_URL: 'http://llm.local/v1' }).configured, true);
+});
