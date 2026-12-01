@@ -138,3 +138,17 @@ test('llmEnv: no key and no base URL = not configured; a keyless endpoint named 
   assert.equal(llmEnv({}).configured, false);
   assert.equal(llmEnv({ LLM_BASE_URL: 'http://llm.local/v1' }).configured, true);
 });
+
+import { BriefDraftSchema as DraftParser } from './draft';
+
+test('the endpoint is asked for a pack AND questions: the three extra keys are required in the request schema', async () => {
+  await withServer((_b, res) => plain(res, JSON.stringify(DRAFT)), async (cfg, bodies) => {
+    await generate({ ...cfg, stream: false }, req, () => {});
+    const schema = (bodies[0].response_format as { json_schema: { schema: { required: string[]; properties: Record<string, { description?: string }> } } }).json_schema.schema;
+    for (const k of ['recommendedItem', 'recommendReason', 'questions']) assert.ok(schema.required.includes(k), `${k} is required`);
+    assert.match(schema.properties.recommendedItem.description ?? '', /Chuỗi rỗng/);
+  });
+  // The parser stays lenient: an old-style answer without the three keys is still a valid draft.
+  const { recommendedItem: _a, recommendReason: _b, questions: _c, ...old } = DRAFT as Record<string, unknown>;
+  assert.equal(DraftParser.safeParse(old).success, true);
+});
