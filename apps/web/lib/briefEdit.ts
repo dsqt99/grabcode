@@ -1,4 +1,13 @@
 import type { AIBrief } from '@grabcode/contracts';
+import {
+  CUSTOMER_DATA_BEGIN,
+  CUSTOMER_DATA_END,
+  CUSTOMER_DATA_HEADING,
+  CUSTOMER_DATA_NOTICE,
+  GUIDE_LISTS,
+  GUIDE_RULES_HEADING,
+  guideListLines,
+} from '@grabcode/contracts/schemas';
 
 // Customer edits of the AI brief before ordering (HON-67 R3). Pure: every function returns a new brief with the
 // freelancer guide (claudeMdContent, later the repo's CLAUDE.md) kept in step with the lists the customer changed.
@@ -8,35 +17,36 @@ export type BriefList = 'features' | 'inScope' | 'outOfScope' | 'acceptanceCrite
 export const ITEM_MAX = 300;
 export const LIST_MAX = 12;
 
-const GUIDE_SECTIONS: [heading: string, items: (b: AIBrief) => string[]][] = [
-  ['Tính năng chính', (b) => b.features],
-  ['Phạm vi', (b) => b.inScope],
-  ['Ngoài phạm vi', (b) => b.outOfScope],
-  ['Tiêu chí nghiệm thu', (b) => b.acceptanceCriteria.map((c) => c.text)],
-];
-/** A section the guide lacks is added just before this one (the working rules), or at the end. */
-const GUIDE_TAIL = '## Quy tắc';
-
 /**
- * Rewrites the guide's feature / scope / acceptance lists from the brief, adding a section the guide does not have yet
- * (the AI guide has no feature list): whatever the customer approved is what the freelancer's CLAUDE.md says.
+ * Rewrites the guide's feature / scope / acceptance lists from the brief: whatever the customer approved is what the
+ * freelancer's CLAUDE.md says. The lists are the last sections of the marked customer-data region (HON-73), so the
+ * customer's lines stay inside it. A guide written before HON-73 (a draft restored from the session) loses its plain
+ * list sections and gets the region, ahead of the working rules. core-api renders the guide again when the order is
+ * created, so this is the preview the customer sees, not the security boundary.
  */
 export function syncGuide(brief: AIBrief): AIBrief {
   const lines = brief.claudeMdContent.split('\n');
-  for (const [heading, items] of GUIDE_SECTIONS) {
-    const bullets = items(brief).map((s) => `- ${s}`);
-    const start = lines.indexOf(`## ${heading}`);
-    if (start < 0) {
-      const tail = lines.indexOf(GUIDE_TAIL);
-      if (tail < 0) lines.push('', `## ${heading}`, ...bullets);
-      else lines.splice(tail, 0, `## ${heading}`, ...bullets, '');
-      continue;
-    }
-    let end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
-    if (end < 0) end = lines.length;
-    lines.splice(start + 1, end - start - 1, ...bullets, ...(end < lines.length ? [''] : []));
+  const lists = guideListLines(brief);
+  const end = lines.indexOf(CUSTOMER_DATA_END);
+  if (end >= 0) {
+    const first = lines.indexOf(`### ${GUIDE_LISTS[0][0]}`);
+    const start = first >= 0 && first < end ? first : end;
+    lines.splice(start, end - start, ...lists);
+    return { ...brief, claudeMdContent: lines.join('\n') };
   }
-  return { ...brief, claudeMdContent: lines.join('\n') };
+  // Before HON-73: drop each plain list section (its heading up to the next `## `), the region replaces them.
+  const old = new Set(GUIDE_LISTS.map(([heading]) => `## ${heading}`));
+  const kept: string[] = [];
+  let dropping = false;
+  for (const l of lines) {
+    if (l.startsWith('## ')) dropping = old.has(l);
+    if (!dropping) kept.push(l);
+  }
+  const region = [CUSTOMER_DATA_HEADING, CUSTOMER_DATA_NOTICE, '', CUSTOMER_DATA_BEGIN, ...lists, CUSTOMER_DATA_END, ''];
+  const tail = kept.indexOf(GUIDE_RULES_HEADING);
+  if (tail < 0) kept.push('', ...region);
+  else kept.splice(tail, 0, ...region);
+  return { ...brief, claudeMdContent: kept.join('\n') };
 }
 
 const clean = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, ITEM_MAX);
