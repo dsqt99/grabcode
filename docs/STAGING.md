@@ -48,7 +48,7 @@ Chạy lại lệnh đó để cập nhật lên code mới: giữ nguyên bí m
 | `POSTGRES_PASSWORD` | Mật khẩu DB. |
 | `PAYMENT_*`, `SUPPORT_ZALO` | STK giả để trang thanh toán hiện được QR; số Zalo giả vì build web bắt buộc có ít nhất một kênh hỗ trợ. Đổi sang số thật nếu muốn demo kênh hỗ trợ. |
 | `TELEGRAM_*` | Tuỳ chọn, xem mục 5. |
-| `LLM_*` | Tuỳ chọn. Trống thì web dùng brief mẫu (đủ để demo). |
+| `LLM_*` | Cần có để đặt đơn mới trên staging. Trống thì web báo "AI chưa soạn được đặc tả" và không tạo được đơn (từ P0-11 web không còn tự dùng brief mẫu). Các đơn mẫu có sẵn vẫn demo được. |
 
 Muốn sửa biến: sửa `.env.staging` rồi chạy lại `staging-up.sh`. Biến `NEXT_PUBLIC_*` được nhúng lúc build, nên đổi `DOMAIN` hay `SUPPORT_ZALO` cần build lại (script đã làm).
 
@@ -185,7 +185,7 @@ dc restart core-api
 
 - **Chưa có Centrifugo** trong compose prod (cả staging): app tự về polling 3 giây, không có realtime. Đủ cho demo, chưa ảnh hưởng luồng MVP.
 - **Chưa có repo-worker, qa-worker, deploy-worker** (cần GitHub App, Docker socket, GCP). Luồng MVP bàn giao bằng link nên không cần; không demo được repo riêng cho từng đơn và sandbox preview.
-- **brief-worker** chạy nhưng không có `LLM_API_KEY` thì web dùng brief mẫu.
+- **brief-worker** chạy nhưng không có `LLM_API_KEY` thì không soạn được đặc tả: khách không đặt được đơn mới, chỉ demo được các đơn mẫu có sẵn.
 - **Chưa có backup** cho staging (không cần cho demo).
 - Chưa kiểm tra bản build image trên Docker thật; xem phần báo cáo của HON-26 để biết đã chạy được gì.
 

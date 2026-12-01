@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { BriefAnswer, BriefQuestion } from '@grabcode/contracts/schemas';
 import { answerOf } from '../lib/briefQuestions';
+import { AI_ANSWER_NOTICE } from '../lib/aiNotice';
 
 interface Props {
   questions: BriefQuestion[];
@@ -69,9 +70,10 @@ export default function AIQuestions({ questions, onDone, disabled }: Props) {
         }}
       >
         <label htmlFor={`${id}-own`} className="sr-only">Hoặc tự nhập câu trả lời</label>
-        <input id={`${id}-own`} type="text" enterKeyHint="send" maxLength={300} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Hoặc tự nhập câu trả lời…" className="field min-w-0 flex-1" disabled={disabled} />
+        <input id={`${id}-own`} type="text" enterKeyHint="send" maxLength={300} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Hoặc tự nhập câu trả lời…" className="field min-w-0 flex-1" disabled={disabled} aria-describedby={`${id}-data`} />
         <button type="submit" disabled={disabled || !typed.trim()} className="btn-secondary btn-sm shrink-0">Trả lời</button>
       </form>
+      <p id={`${id}-data`} className="help mt-0">{AI_ANSWER_NOTICE}</p>
       <button type="button" disabled={disabled} onClick={() => next(null)} className="btn-ghost btn-sm">
         {at + 1 < questions.length ? 'Bỏ qua câu này' : answers.length ? 'Bỏ qua câu này, soạn lại theo câu đã trả lời' : 'Bỏ qua, dùng đặc tả này'}
       </button>

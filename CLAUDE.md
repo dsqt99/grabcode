@@ -110,7 +110,7 @@ Khi giao nhiệm vụ cho AI (Claude Code, Codex, Antigravity), **phải chia th
 - **Chạy Unit Test**: `pnpm test`
 
 ### Chạy luồng AI Brief local (S0)
-1. `cp .env.example .env` rồi điền `LLM_API_KEY` (endpoint `LLM_BASE_URL`, model `LLM_MODEL`) (thiếu key: job thành `FAILED`, web tự fallback brief mẫu).
+1. `cp .env.example .env` rồi điền `LLM_API_KEY` (endpoint `LLM_BASE_URL`, model `LLM_MODEL`) (thiếu key: job thành `FAILED`, web báo "AI chưa soạn được đặc tả" và khách không tạo được đơn; từ P0-11 web không còn tự thay bằng brief mẫu).
 2. `docker compose up -d` — Postgres `127.0.0.1:5433`, NATS `127.0.0.1:4223`.
 3. `pnpm --filter @grabcode/core-api db:migrate`
 4. Chạy 3 tiến trình: `pnpm --filter @grabcode/core-api dev`, `pnpm --filter @grabcode/outbox-relay dev`, `pnpm --filter @grabcode/brief-worker dev`.

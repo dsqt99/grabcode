@@ -37,7 +37,7 @@ export default function TermsPage() {
         <h2>4. Tài khoản và dữ liệu</h2>
         <ul>
           <li>Khách cung cấp số điện thoại để {BRAND.name} liên hệ về đơn.</li>
-          <li>Nội dung khách nhập được hệ thống AI xử lý để soạn đặc tả và được lưu lại. Khi khách tạo đơn, nội dung này đi cùng đơn và được chuyển cho freelancer nhận đơn.</li>
+          <li>Mô tả yêu cầu và câu trả lời khách nhập được hệ thống AI xử lý để soạn đặc tả và được lưu lại. Khi khách tạo đơn, mô tả yêu cầu và bản đặc tả khách đã xem lại được chuyển cho freelancer nhận đơn.</li>
           <Pending>Chính sách bảo vệ dữ liệu cá nhân, quyền và nghĩa vụ của người dùng, chấm dứt tài khoản.</Pending>
         </ul>
       </section>
