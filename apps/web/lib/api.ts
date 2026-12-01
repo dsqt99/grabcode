@@ -11,7 +11,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener('abort', () => (clearTimeout(t), reject(signal.reason)), { once: true });
   });
 
-async function call(path: string, signal: AbortSignal, init?: RequestInit): Promise<BriefJob> {
+async function call(path: string, signal: AbortSignal | undefined, init?: RequestInit): Promise<BriefJob> {
   const res = await fetch(`${API_URL}${path}`, { ...init, signal, credentials: 'include', headers: { 'content-type': 'application/json' } });
   if (!res.ok) throw new Error(`core-api ${res.status}`);
   return res.json();
@@ -35,7 +35,9 @@ export async function requestBrief(
   onStage?: (stage: BriefStage) => void,
 ): Promise<BriefOutcome | null> {
   if (!API_URL || !input.prompt.trim()) return null;
-  let job = await call('/v1/briefs', signal, { method: 'POST', body: JSON.stringify(input) });
+  // Not tied to `signal`: aborting this request would leave a job on the server with an id the browser never learned,
+  // so "Dừng" in the first moment could not cancel it. It returns at once; the abort is handled right below.
+  let job = await call('/v1/briefs', undefined, { method: 'POST', body: JSON.stringify(input) });
   // HON-73: "Dừng" (or a newer run taking over) also cancels the job on the server, so it stops counting against the
   // IP quota and its late result is dropped. Best effort: a failed cancel only means the job runs out as before.
   const id = job.id;
