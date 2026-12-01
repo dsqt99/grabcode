@@ -108,20 +108,21 @@ function NewOrder() {
           setAnalyzing(false);
           return;
         }
-      } else {
-        // The AI already wrote this brief on the home page, before login (HON-67 home): show it, do not ask twice.
-        const h = templateId ? null : readHandoff(asked);
-        if (h) {
-          const pick = resolveItem({ chosen: itemChosen, current: itemCode, recommendation: h.recommendation, prompt: asked });
-          if (!itemChosen) setItemCode(pick.itemCode);
-          setRec(pick.reason && pick.itemCode ? { itemCode: pick.itemCode, reason: pick.reason } : null);
-          setQuestions(h.questions);
-          const version = { brief: h.brief, prompt: asked };
-          setCurrent(version);
-          setAi(version);
-          setAnalyzing(false);
-          return;
-        }
+      }
+      // The AI already wrote this brief on the home page, before login (HON-67 home): show it, do not ask twice.
+      // Only for the request the page was opened with (a draft may carry an edited one), and never for a template.
+      const h = templateId || asked !== initialPrompt ? null : readHandoff(asked);
+      if (h) {
+        const chosen = d ? d.itemChosen : itemChosen;
+        const pick = resolveItem({ chosen, current: d ? d.itemCode : itemCode, recommendation: h.recommendation, prompt: asked });
+        if (!chosen) setItemCode(pick.itemCode);
+        setRec(pick.reason && pick.itemCode ? { itemCode: pick.itemCode, reason: pick.reason } : null);
+        setQuestions(h.questions);
+        const version = { brief: h.brief, prompt: asked };
+        setCurrent(version);
+        setAi(version);
+        setAnalyzing(false);
+        return;
       }
     }
     if (!asked.trim()) {

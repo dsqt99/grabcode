@@ -286,7 +286,9 @@
   initial-value: 0deg;
 }
 .home-night { background: #060b1f; }
-.home-night :focus-visible { outline: 2px solid #bad1ff; outline-offset: 2px; box-shadow: none; }
+/* Light outline, and the base focus ring recoloured for the dark canvas. box-shadow is left alone: it also draws the
+   ring-1 borders of the buttons here. */
+.home-night :focus-visible { outline: 2px solid #bad1ff; outline-offset: 2px; --tw-ring-color: #bad1ff; --tw-ring-offset-color: #060b1f; }
 .home-glow { position: absolute; border-radius: 9999px; will-change: transform; }
 .home-glow-a {
   left: -22vmax; top: -34vmax; width: 78vmax; height: 78vmax;
@@ -313,7 +315,7 @@
 }
 /* 1px living border of the box: calm when empty, awake while the customer types, fast while the AI works. */
 .home-aura {
-  background: conic-gradient(from var(--home-angle), rgba(141, 178, 255, 0.22), #5a8bfa, #67e8f9, rgba(141, 178, 255, 0.22), #2f66ea, rgba(141, 178, 255, 0.22));
+  background: conic-gradient(from var(--home-angle, 0deg), rgba(141, 178, 255, 0.22), #5a8bfa, #67e8f9, rgba(141, 178, 255, 0.22), #2f66ea, rgba(141, 178, 255, 0.22));
   animation: home-spin 14s linear infinite;
   transition: box-shadow 0.3s ease;
 }
@@ -329,4 +331,8 @@
 @media (prefers-reduced-motion: reduce) {
   .home-glow, .home-aura, .home-rise { animation: none !important; }
   .home-scan { display: none; }
+}
+/* Printed without background graphics, transparent text would vanish. */
+@media print {
+  .home-ink { background: none; color: inherit; }
 }

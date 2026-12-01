@@ -16,7 +16,7 @@ interface Today {
   others: number;
 }
 
-const OPEN = new Set(['DRAFT', 'FUNDED', 'IN_PROGRESS', 'DELIVERED', 'DISPUTED']);
+const OPEN = new Set(['DRAFT', 'FUNDED', 'DISPATCHED', 'IN_PROGRESS', 'DELIVERED', 'DISPUTED']);
 
 /**
  * The home page knows a returning customer (HON-67 home): the first thing they see is where their own order stands

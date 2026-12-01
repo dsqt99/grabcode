@@ -28,8 +28,8 @@ export default function QuickAnswers() {
       q: 'Giá bao nhiêu?',
       a: (
         <>
-          Mỗi gói demo có giá từ {money(Math.min(...PRICES))} đến {money(Math.max(...PRICES))}, mỗi đơn tối đa {money(MAX_ORDER_VND)}. {BRAND.name} đọc yêu cầu rồi báo giá chốt; bạn thấy giá đó rồi mới chuyển khoản.{' '}
-          <a href="#templates" className={link}>Xem 8 gói demo</a>
+          Giá khởi điểm của các gói demo là từ {money(Math.min(...PRICES))} đến {money(Math.max(...PRICES))}, mỗi đơn tối đa {money(MAX_ORDER_VND)}. {BRAND.name} đọc yêu cầu rồi báo giá chốt; bạn thấy giá đó rồi mới chuyển khoản.{' '}
+          <a href="#templates" className={link}>Xem {MENU.length} gói demo</a>
         </>
       ),
     },
