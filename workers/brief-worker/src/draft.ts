@@ -78,7 +78,9 @@ export function assembleBrief(draft: BriefDraft, req: BriefRequestedEvent['data'
     weightPercent,
     status: 'PENDING' as const,
   }));
-  const title = draft.title.replace(/^Đặc tả kỹ thuật:\s*/, '').trim() || 'Dự án POC mới';
+  // The model sometimes writes the prefix itself, with or without the colon ("Đặc tả kỹ thuật Demo Booking Spa", seen on
+  // staging): the customer then read "Đặc tả kỹ thuật: Đặc tả kỹ thuật Demo Booking Spa".
+  const title = draft.title.replace(/^\s*đặc tả kỹ thuật(?:\s+cho)?\s*[:\-–—]?\s*/i, '').trim() || 'Dự án POC mới';
 
   const spec = {
     title: `Đặc tả kỹ thuật: ${title}`,

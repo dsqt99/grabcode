@@ -173,3 +173,12 @@ test('sanitizeExtras: a pack code inside the reason is shown to the customer as 
   assert.equal(out.recommendation?.reason, 'Vì bạn cần một trang giới thiệu nên gói Demo trang bán 1 sản phẩm là phù hợp nhất.');
   assert.equal(sanitizeExtras({ recommendedItem: 'DEMO_SHOP', recommendReason: 'Vì bạn dùng API_KEY riêng nên hợp gói này.' }, false).recommendation?.reason, 'Vì bạn dùng API_KEY riêng nên hợp gói này.');
 });
+
+test('assembleBrief: the title prefix the model adds by itself is removed, with or without a colon', () => {
+  const titled = (title: string) => assembleBrief({ title, scopeSummary: 's', features: ['f'], inScope: [], outOfScope: [], acceptanceCriteria: [], milestones: [] }, req).title;
+  assert.equal(titled('Đặc tả kỹ thuật Demo Booking Spa'), 'Đặc tả kỹ thuật: Demo Booking Spa');
+  assert.equal(titled('Đặc tả kỹ thuật: Cafe Booking'), 'Đặc tả kỹ thuật: Cafe Booking');
+  assert.equal(titled('ĐẶC TẢ KỸ THUẬT - Trang đặt bàn'), 'Đặc tả kỹ thuật: Trang đặt bàn');
+  assert.equal(titled('Trang đặt bàn quán cà phê'), 'Đặc tả kỹ thuật: Trang đặt bàn quán cà phê');
+  assert.equal(titled('Đặc tả kỹ thuật'), 'Đặc tả kỹ thuật: Dự án POC mới');
+});
