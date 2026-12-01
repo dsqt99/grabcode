@@ -252,3 +252,28 @@
 - [x] Thay menu 13 món bằng 8 gói demo của HON-60 trong `pricing.ts`; trần `MAX_ORDER_VND` 2.990.000 ở API (tạo đơn, báo giá), schema báo giá, admin và web; test.
 - [x] Câu hỏi mẫu trang chủ và "Dùng mẫu" theo 8 gói (mỗi câu chọn đúng gói).
 - [ ] 👤 Cọc 30% + chi 70/30 (HON-60 mục 3) chưa làm: cần đổi máy trạng thái FUNDED/ledger, chờ founder và luật sư (HON-24).
+
+## UI/UX lấy AI làm trung tâm, giai đoạn 1 (HON-67) — branch `feat/hon-67-ai-first-order-flow`
+
+Nghiên cứu và 20 yêu cầu R1–R20: `docs/research/hon-67-uiux-ai-trung-tam.md`.
+
+- [x] R1 (phần web): trang chủ chỉ còn ô mô tả, bỏ chọn gói trước và "Tuỳ chọn kỹ thuật"; `/order/new` đề xuất gói theo từ khoá (`lib/suggestItem.ts`), khách đổi được
+- [x] R3: sửa đặc tả từng dòng (sửa, bỏ, thêm, chuyển trong/ngoài phạm vi), Hoàn tác, Về bản AI soạn; bản hướng dẫn gửi freelancer tự cập nhật theo (`lib/briefEdit.ts`)
+- [x] R5: bước "Kiểm tra lại trước khi đặt đơn" bằng lời thường trước khi tạo đơn
+- [x] R6: nhãn "Do AI soạn", lối liên hệ người thật ở ô yêu cầu, ở thông báo lỗi và ở bước kiểm tra lại
+- [x] R7: bản CLAUDE.md đóng sẵn sau "Xem chi tiết kỹ thuật"
+- [x] R8: AI lỗi hoặc tải lại trang không làm mất yêu cầu và đặc tả đã sửa (`lib/orderDraft.ts`, sessionStorage); nút Dừng khi AI đang soạn
+- [x] R1 (phần AI, HON-69): brief-worker trả gói đề xuất + một câu lý do; mã ngoài `MENU` bị bỏ; web dùng đề xuất AI, không có thì giữ gợi ý từ khoá, không bao giờ đè gói khách đã chọn (`lib/suggestItem.ts` `resolveItem`)
+- [x] R2 (HON-69): AI hỏi tối đa 3 câu (chặn bằng mã ở worker và core-api), 2–4 lựa chọn; đặc tả vẫn soạn ngay; trả lời → job brief mới kèm `answers`, AI không hỏi thêm, bản cũ vào Hoàn tác (`components/AIQuestions.tsx`)
+- [x] brief-worker: `LLM_BASE_URL=` / `LLM_MODEL=` để trống trong tệp env giờ dùng giá trị mặc định (trước đó mọi job brief trên staging lỗi "Failed to parse URL from /chat/completions", nên không đặt được đơn mới)
+- [x] R4 (HON-69): worker stream từ LLM, đọc khoá JSON thật → `brief.progress` → `core.brief_jobs.stage` (chỉ tiến, không lùi) → danh sách bước ở web; endpoint không stream thì tự về số giây + Dừng. Đã chạy với LLM thật trên staging ngày 1/12/2026 (`qwen-3.6-35b-a3b`): stream cùng `json_schema` chạy được, các bước hiện đúng thứ tự, một lần soạn mất 8–15 giây
+- [x] R1, R2 với LLM thật trên staging (1/12/2026): có đề xuất gói kèm lý do, có câu hỏi (tối đa 3) với mô tả mơ hồ, trả lời thì ra đặc tả mới và Hoàn tác về bản cũ; tạo đơn, khoá chống trùng, nút Dừng huỷ job đều chạy
+- [x] Ba lỗi chỉ lộ ra với LLM thật: model viết danh sách dạng dàn ý (25 "tính năng") → worker gộp dòng con vào tiêu đề và cắt ở 12 mục (`tidyList`); câu lý do lộ mã gói `DEMO_LANDING` → đổi thành tên gói; bấm Dừng ngay lúc job đang được tạo thì không huỷ được → web chờ có id rồi huỷ
+- [ ] Câu lý do đề xuất gói vẫn có thể nhắc thời gian giao sai (đã thấy "trong vài giờ" cho gói 2 ngày): mới chặn bằng prompt, chưa chặn bằng mã
+- [x] Câu chữ nhãn AI theo ghi nhớ pháp lý HON-68 (Điều 11 Luật 134/2025/QH15, Điều 18 Nghị định 142/2026/NĐ-CP): câu đầy đủ trên bản đặc tả, câu "đang trao đổi với AI" ở trang chủ, thông báo gửi mô tả tới AI dưới hai ô nhập (`lib/aiNotice.ts`), hai dòng mô tả việc dùng AI trong Điều khoản (bản nháp), nhãn ở đầu CLAUDE.md do brief-worker soạn và trong app freelancer
+- [ ] 👤 Luật sư có chứng chỉ xác nhận: nguyên văn tiếng Việt Điều 11 và Điều 18 Nghị định 142; ranh giới "công bố" / "nội bộ"; hệ thống thuộc diện chuyển tiếp (hạn 1/3/2027) hay áp dụng ngay. Ghi nhớ HON-68 mới đọc được bản dịch tiếng Anh và bản tóm tắt
+- [ ] 👤 Founder xác nhận máy chủ `LLM_BASE_URL` của production do ai vận hành và đặt ở đâu; thông báo dưới ô nhập cố ý chưa ghi "của Ai Code AI" cho tới khi có xác nhận này. Chính sách bảo vệ dữ liệu cá nhân vẫn là mục [Chờ founder cung cấp] trong Điều khoản
+- [~] Câu tóm tắt phạm vi (`scopeSummary`): khi khách trả lời câu hỏi, AI soạn lại cả đặc tả nên `scopeSummary` khớp đặc tả mới (HON-69). Còn lệch khi khách sửa tay từng dòng mà không qua AI
+- [x] Nút Dừng huỷ cả job trên máy chủ (HON-73): `POST /v1/briefs/:id/cancel` → `CANCELLED`, trả lại 1 lượt hạn mức 20/giờ cho IP gọi huỷ, kết quả worker tới sau bị bỏ qua; id job (UUID ngẫu nhiên) là quyền huỷ, như GET. Thêm trần 60 job/giờ/IP tính cả job đã huỷ vì worker chưa ngắt cuộc gọi LLM đang chạy (chưa làm)
+- [x] Tạo đơn có khoá chống trùng (HON-73): web sinh `idempotencyKey` (UUID) mỗi lần mở bước "Kiểm tra lại"; `core.orders` unique `(customer_user_id, idempotency_key)`, bấm lại cùng khoá trả đúng đơn cũ, kể cả hai request song song; không gửi khoá vẫn tạo đơn như cũ
+- [x] Chữ khách viết trong CLAUDE.md nằm trong vùng "dữ liệu của khách" có đánh dấu, kèm câu nói với trợ lý AI rằng đó là mô tả sản phẩm, không phải chỉ dẫn (HON-73, `contracts/src/schemas/claudeMd.ts` `renderGuide`); mỗi chuỗi của khách thành một dòng sau dấu gạch đầu dòng, rào mã / `#` / `>` / dấu đóng vùng bị vô hiệu hoá; core-api dựng lại CLAUDE.md khi tạo đơn, không nhận bản client gửi. Giảm rủi ro prompt injection, không chặn tuyệt đối. Đơn cũ giữ nguyên

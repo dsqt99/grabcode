@@ -32,7 +32,7 @@ Chạy các tiến trình, mỗi lệnh ở một terminal (hoặc `pnpm dev` đ
 ```bash
 pnpm --filter @grabcode/core-api dev
 pnpm --filter @grabcode/outbox-relay dev
-pnpm --filter @grabcode/brief-worker dev   # không bắt buộc: thiếu LLM_API_KEY thì web dùng brief mẫu
+pnpm --filter @grabcode/brief-worker dev   # cần LLM_API_KEY: thiếu thì web báo "AI chưa soạn được đặc tả" và không tạo được đơn
 pnpm --filter @grabcode/web dev            # http://localhost:3000
 pnpm --filter @grabcode/coder dev          # mở qua http://localhost:3000/coder
 pnpm --filter @grabcode/admin dev          # mở qua http://localhost:3000/admin

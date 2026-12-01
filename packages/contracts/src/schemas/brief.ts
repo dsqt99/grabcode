@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MenuItemCodeSchema } from './pricing';
 
 // Runtime contract for the brief-generation flow (web -> core-api -> brief-worker -> core-api).
 // Generated OpenAPI / JSON Schema files under contracts/openapi and contracts/events come from these.
@@ -59,15 +60,52 @@ export const AIBriefSchema = z.object({
   claudeMdContent: z.string(),
 });
 
+/** HON-69 R2: the AI asks at most this many follow-up questions; enforced in code (brief-worker), not by the model. */
+export const MAX_BRIEF_QUESTIONS = 3;
+export const BRIEF_OPTIONS_MIN = 2;
+export const BRIEF_OPTIONS_MAX = 4;
+
+/** One follow-up question about something the description left open. The customer taps an option or types their own. */
+export const BriefQuestionSchema = z.object({
+  id: z.string().min(1).max(20),
+  text: z.string().trim().min(1).max(200),
+  options: z.array(z.string().trim().min(1).max(100)).min(BRIEF_OPTIONS_MIN).max(BRIEF_OPTIONS_MAX),
+});
+
+/** The customer's answer to one question (question text is copied so the worker needs no other state). */
+export const BriefAnswerSchema = z.object({
+  question: z.string().trim().min(1).max(200),
+  answer: z.string().trim().min(1).max(300),
+});
+
+/** HON-69 R1: pack the AI proposes (a code of MENU) and why, in one plain sentence ("Vì bạn nói … nên …"). */
+export const BriefRecommendationSchema = z.object({
+  itemCode: MenuItemCodeSchema,
+  reason: z.string().trim().min(1).max(300),
+});
+
+/**
+ * HON-69 R4: what brief-worker is really writing right now, in the order it writes it. Only reported when the LLM
+ * endpoint streams; a job without a stage (null) shows the plain elapsed seconds.
+ */
+export const BRIEF_STAGES = ['SUMMARY', 'FEATURES', 'SCOPE', 'ACCEPTANCE', 'MILESTONES'] as const;
+export const BriefStageSchema = z.enum(BRIEF_STAGES);
+export type BriefStage = z.infer<typeof BriefStageSchema>;
+/** 1-based position, so a stage never moves backwards (core-api ignores a lower rank). */
+export const briefStageRank = (s: BriefStage | null | undefined): number => (s ? BRIEF_STAGES.indexOf(s) + 1 : 0);
+
 export const BriefJobCreateSchema = z.object({
   prompt: z.string().trim().min(1).max(4000),
   /** Legacy package field (pricing is the menu + admin quote now); kept for the brief job row. */
   tier: OrderTierSchema.default('STANDARD'),
   templateId: z.string().max(100).nullish(),
   framework: z.string().max(200).default('Next.js 15 + Tailwind CSS'),
+  /** Answers to the questions of an earlier job for the same prompt: the AI writes the spec again and asks nothing more. */
+  answers: z.array(BriefAnswerSchema).max(MAX_BRIEF_QUESTIONS).optional(),
 });
 
-export const BriefJobStatusSchema = z.enum(['PENDING', 'READY', 'FAILED']);
+/** CANCELLED (HON-73): the customer pressed "Dừng"; a worker result arriving later is ignored. */
+export const BriefJobStatusSchema = z.enum(['PENDING', 'READY', 'FAILED', 'CANCELLED']);
 
 export const BriefJobSchema = z.object({
   id: z.string().uuid(),
@@ -77,6 +115,11 @@ export const BriefJobSchema = z.object({
   templateId: z.string().nullable(),
   framework: z.string(),
   brief: AIBriefSchema.nullable(),
+  /** Absent on jobs made before HON-69 (clients treat missing as none). */
+  recommendation: BriefRecommendationSchema.nullish(),
+  questions: z.array(BriefQuestionSchema).max(MAX_BRIEF_QUESTIONS).optional(),
+  /** Step the AI is on while PENDING; null/absent = not reported. */
+  stage: BriefStageSchema.nullish(),
   error: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -89,4 +132,7 @@ export const ErrorResponseSchema = z.object({
 
 export type BriefJobCreate = z.input<typeof BriefJobCreateSchema>;
 export type BriefJob = z.infer<typeof BriefJobSchema>;
+export type BriefQuestion = z.infer<typeof BriefQuestionSchema>;
+export type BriefAnswer = z.infer<typeof BriefAnswerSchema>;
+export type BriefRecommendation = z.infer<typeof BriefRecommendationSchema>;
 export type BriefJobStatus = z.infer<typeof BriefJobStatusSchema>;

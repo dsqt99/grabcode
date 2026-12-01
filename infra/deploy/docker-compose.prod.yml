@@ -72,7 +72,7 @@ services:
     <<: *node-service
     build: { context: ../.., dockerfile: infra/node-service.Dockerfile, args: { PKG: '@grabcode/outbox-relay' } }
 
-  # AI brief. Without LLM_API_KEY jobs fail and the web falls back to a template brief: the order flow still works.
+  # AI brief. Without LLM_API_KEY every brief job fails, the web shows "AI chưa soạn được đặc tả" and no new order can be placed (P0-11).
   brief-worker:
     <<: *node-service
     build: { context: ../.., dockerfile: infra/node-service.Dockerfile, args: { PKG: '@grabcode/brief-worker' } }

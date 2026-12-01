@@ -12,6 +12,7 @@ import {
 } from '../src/schemas/brief.ts';
 import {
   BriefFailedEventSchema,
+  BriefProgressEventSchema,
   BriefGeneratedEventSchema,
   BriefRequestedEventSchema,
   RepoFailedEventSchema,
@@ -123,7 +124,22 @@ write('openapi/core-api.openapi.json', {
         responses: {
           '202': { description: 'Accepted', content: json('BriefJob') },
           '400': { description: 'Validation error', content: json('ErrorResponse') },
-          '429': { description: 'Too many briefs from this IP (20 per hour), retry later', content: json('ErrorResponse') },
+          '429': {
+            description: 'Too many briefs from this IP (20 per hour not counting cancelled jobs, 60 per hour counting them), retry later',
+            content: json('ErrorResponse'),
+          },
+        },
+      },
+    },
+    '/v1/briefs/{id}/cancel': {
+      post: {
+        operationId: 'cancelBriefJob',
+        summary:
+          'Customer pressed "Dừng" (HON-73). PENDING -> CANCELLED and the per-IP slot is given back; a later worker result is ignored. A finished job is returned unchanged. Public: the random job id is the permission, as for GET.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: {
+          '200': { description: 'The job after the call', content: json('BriefJob') },
+          '404': { description: 'Not found', content: json('ErrorResponse') },
         },
       },
     },
@@ -739,6 +755,7 @@ write('openapi/core-api.openapi.json', {
 write('events/brief.requested.schema.json', schema(BriefRequestedEventSchema));
 write('events/brief.generated.schema.json', schema(BriefGeneratedEventSchema));
 write('events/brief.failed.schema.json', schema(BriefFailedEventSchema));
+write('events/brief.progress.schema.json', schema(BriefProgressEventSchema));
 write('events/repo.requested.schema.json', schema(RepoRequestedEventSchema));
 write('events/repo.provisioned.schema.json', schema(RepoProvisionedEventSchema));
 write('events/repo.failed.schema.json', schema(RepoFailedEventSchema));

@@ -99,6 +99,8 @@ export default function ActiveJobWorkspace({
           <p className="font-display text-base font-bold tabular-nums text-teal-800">{formatVnd(state.activePayoutVnd)}</p>
         </div>
         <p className="text-sm text-stone-700">{order.brief.scopeSummary}</p>
+        {/* HON-68: the spec of an order is drafted by the brief AI and may carry the customer's edits. */}
+        <p className="help mt-0!">Đặc tả do AI soạn từ mô tả của khách, khách có thể đã sửa. Chỗ nào mơ hồ, hãy hỏi lại khách hoặc {BRAND.name} trước khi làm.</p>
         {disputed && (
           <div className="banner-danger" role="alert">
             <span className="material-symbols-outlined" aria-hidden>gavel</span>

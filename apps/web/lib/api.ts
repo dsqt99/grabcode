@@ -1,5 +1,5 @@
 import { onRealtimeHint, type AIBrief } from '@grabcode/contracts';
-import type { BriefJob, ChatList, ChatMessage, OrderCreate, OrderDto, OrderList, OrderRepo, OrderStatus, PaymentInstructions, RealtimeHint, RefundAccount, RefundAccountResponse } from '@grabcode/contracts/schemas';
+import type { BriefAnswer, BriefJob, BriefQuestion, BriefRecommendation, BriefStage, ChatList, ChatMessage, OrderCreate, OrderDto, OrderList, OrderRepo, OrderStatus, PaymentInstructions, RealtimeHint, RefundAccount, RefundAccountResponse } from '@grabcode/contracts/schemas';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 const POLL_MS = 1500;
@@ -11,30 +11,55 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener('abort', () => (clearTimeout(t), reject(signal.reason)), { once: true });
   });
 
-async function call(path: string, signal: AbortSignal, init?: RequestInit): Promise<BriefJob> {
+async function call(path: string, signal: AbortSignal | undefined, init?: RequestInit): Promise<BriefJob> {
   const res = await fetch(`${API_URL}${path}`, { ...init, signal, credentials: 'include', headers: { 'content-type': 'application/json' } });
   if (!res.ok) throw new Error(`core-api ${res.status}`);
   return res.json();
 }
 
+/** What the AI sent back: the spec, the pack it proposes (with why), and follow-up questions (empty on older servers). */
+export interface BriefOutcome {
+  brief: AIBrief;
+  recommendation: BriefRecommendation | null;
+  questions: BriefQuestion[];
+}
+
 /**
  * Ask core-api for an AI brief (async job: POST, then poll until READY/FAILED).
  * Returns null when no API is configured; throws on FAILED, timeout or network error.
+ * onStage gets the step the AI is really on, only when the server reports one (HON-69 R4).
  */
 export async function requestBrief(
-  input: { prompt: string; templateId: string | null; framework: string },
+  input: { prompt: string; templateId: string | null; framework: string; answers?: BriefAnswer[] },
   signal: AbortSignal,
-): Promise<AIBrief | null> {
+  onStage?: (stage: BriefStage) => void,
+): Promise<BriefOutcome | null> {
   if (!API_URL || !input.prompt.trim()) return null;
-  let job = await call('/v1/briefs', signal, { method: 'POST', body: JSON.stringify(input) });
-  const deadline = Date.now() + TIMEOUT_MS;
-  while (job.status === 'PENDING') {
-    if (Date.now() > deadline) throw new Error('brief timeout');
-    await sleep(POLL_MS, signal);
-    job = await call(`/v1/briefs/${job.id}`, signal);
+  // Not tied to `signal`: aborting this request would leave a job on the server with an id the browser never learned,
+  // so "Dừng" in the first moment could not cancel it. It returns at once; the abort is handled right below.
+  let job = await call('/v1/briefs', undefined, { method: 'POST', body: JSON.stringify(input) });
+  // HON-73: "Dừng" (or a newer run taking over) also cancels the job on the server, so it stops counting against the
+  // IP quota and its late result is dropped. Best effort: a failed cancel only means the job runs out as before.
+  const id = job.id;
+  const cancel = () => void fetch(`${API_URL}/v1/briefs/${id}/cancel`, { method: 'POST', credentials: 'include', keepalive: true }).catch(() => {});
+  if (signal.aborted) {
+    cancel();
+    signal.throwIfAborted();
   }
-  if (job.status === 'FAILED' || !job.brief) throw new Error(job.error ?? 'brief failed');
-  return job.brief;
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    const deadline = Date.now() + TIMEOUT_MS;
+    while (job.status === 'PENDING') {
+      if (job.stage) onStage?.(job.stage);
+      if (Date.now() > deadline) throw new Error('brief timeout');
+      await sleep(POLL_MS, signal);
+      job = await call(`/v1/briefs/${job.id}`, signal);
+    }
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
+  if (job.status !== 'READY' || !job.brief) throw new Error(job.error ?? 'brief failed');
+  return { brief: job.brief, recommendation: job.recommendation ?? null, questions: job.questions ?? [] };
 }
 
 // ---- Orders (S1). All need the gc_session cookie; only used when API_URL is set. ----
