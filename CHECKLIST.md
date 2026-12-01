@@ -291,6 +291,8 @@ Founder yêu cầu trang chủ "vô cùng tương lai, định nghĩa lại webs
 - [x] Trang chủ nhận ra khách cũ: đơn đang mở và việc khách cần làm tiếp hiện ở đầu trang (`components/home/TodayStrip.tsx`, lấy từ đơn thật)
 - [x] Hỏi nhanh, trả lời tại chỗ: giá, thời gian, tiền được giữ thế nào, không ưng thì sao, AI hay người làm (`components/home/QuickAnswers.tsx`; chữ cố định lấy từ bảng giá và chính sách, không gọi AI)
 - [x] Bỏ khối "Đặt POC demo, xem rồi mới chốt" và ba thẻ cam kết ở hero cũ: nội dung nằm trong thanh "Đường đi của một đơn" và phần hỏi nhanh. Giữ nguyên "Tiền của bạn đi đâu?", 8 gói demo, bảng so sánh
+- [x] Máy chủ cho bản phác bấm được (HON-74): brief-worker soạn `preview` (tên tiệm, dòng giới thiệu, 3-6 mục, nút, màu) cùng đặc tả; `sanitizePreview` lọc lại theo contract, hỏng thì `null` và đặc tả không bị ảnh hưởng. core-api lưu cột `core.brief_jobs.preview` (migration `0023`), kiểm lại bằng `BriefPreviewSchema`, `GET /v1/briefs/{id}` trả về (chỉ job READY). Mới chạy với LLM giả
+- [ ] Kiểm `preview` với LLM thật trên staging: model có viết đủ khoá và đúng độ dài không, thời gian ra đặc tả tăng bao nhiêu
 - [ ] Chưa có số đo: web chưa gắn công cụ đo, nên chưa biết trang chủ mới làm tỉ lệ đặt đơn tăng hay giảm so với bản cũ
 - [ ] AI ở trang chủ ai cũng gọi được (chưa đăng nhập): đang dựa vào hạn mức sẵn có 20 lần/giờ mỗi IP. Cần theo dõi chi phí LLM khi có lượng truy cập thật
 - [ ] Nhập bằng giọng nói và ảnh (R14) chưa làm: cần Legal rà luồng dữ liệu trước

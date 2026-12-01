@@ -64,10 +64,10 @@ async function handle(m: JsMsg) {
       const e: BriefProgressEvent = { event_id: randomUUID(), type: SUBJECTS.BRIEF_PROGRESS, occurred_at: new Date().toISOString(), data: { jobId, stage } };
       void js.publish(SUBJECTS.BRIEF_PROGRESS, JSON.stringify(e), { msgID: `${event.event_id}:${stage}` }).catch(() => {});
     };
-    const { brief, model, recommendation, questions } = await generate(CFG, event.data, onStage);
+    const { brief, model, recommendation, questions, preview } = await generate(CFG, event.data, onStage);
     await publish(
       SUBJECTS.BRIEF_GENERATED,
-      { event_id: randomUUID(), type: SUBJECTS.BRIEF_GENERATED, occurred_at: new Date().toISOString(), data: { jobId, brief, model, recommendation, questions } },
+      { event_id: randomUUID(), type: SUBJECTS.BRIEF_GENERATED, occurred_at: new Date().toISOString(), data: { jobId, brief, model, recommendation, questions, preview } },
       `${event.event_id}:result`, // stable id: a crash-and-redeliver publishes a JetStream-deduped copy
     );
     console.log(`brief ready job=${jobId} model=${model}`);

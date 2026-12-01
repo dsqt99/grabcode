@@ -1,8 +1,8 @@
 // The LLM call of brief-worker: OpenAI-compatible chat completions, streamed when the endpoint allows it.
 import { z } from 'zod';
 import { BRAND } from '@grabcode/contracts';
-import { MENU, type BriefRequestedEvent, type BriefStage } from '@grabcode/contracts/schemas';
-import { assembleBrief, BriefDraftSchema, sanitizeExtras, stageOfPartialJson } from './draft';
+import { BRIEF_PREVIEW_ACCENTS, MENU, type BriefRequestedEvent, type BriefStage } from '@grabcode/contracts/schemas';
+import { assembleBrief, BriefDraftSchema, PreviewDraftSchema, sanitizeExtras, sanitizePreview, stageOfPartialJson } from './draft';
 import { readSse } from './sse';
 
 export interface LlmConfig {
@@ -31,6 +31,12 @@ Ngoài đặc tả, hãy:
   với giả định hợp lý ngay bây giờ; câu hỏi chỉ để khách chỉnh lại. Mô tả đã đủ rõ thì để questions là mảng rỗng.
   Nếu khách đã trả lời trong <customer_answers>, dùng các câu trả lời đó và KHÔNG hỏi thêm.
 - Hai việc trên độc lập với nhau: có câu hỏi thì VẪN chọn gói theo giả định hiện tại. Chỉ bỏ trống gói khi thật sự không gói nào hợp.
+- Viết preview: nội dung minh hoạ cho bản phác SẢN PHẨM CỦA KHÁCH (trang hay ứng dụng khách muốn có), không phải giá hay cam kết
+  của ${BRAND.name}. brand là tên tiệm hoặc sản phẩm khách nêu trong yêu cầu; khách không nêu thì đặt một tên hợp lý.
+  tagline là một dòng ngắn dưới tên. items có 3-6 mục tuỳ loại demo: sản phẩm hoặc dịch vụ thì name là tên, detail là giá;
+  chatbot thì name là câu khách hay hỏi, detail là câu trả lời; loại khác thì là các bước hoặc dòng dữ liệu, detail là ghi chú ngắn.
+  cta là chữ trên nút chính. Viết ngắn, đúng giới hạn: brand 40, tagline 90, name 60, detail 120, cta 30 ký tự.
+  accent chọn một trong: ${BRIEF_PREVIEW_ACCENTS.join(', ')}.
 
 Danh sách gói:
 ${MENU.map((m) => `- ${m.code}: ${m.name}. ${m.scope}`).join('\n')}`;
@@ -38,7 +44,10 @@ ${MENU.map((m) => `- ${m.code}: ${m.name}. ${m.scope}`).join('\n')}`;
 // What the endpoint is asked for. The three HON-69 keys are REQUIRED here, although the parser (BriefDraftSchema) still
 // accepts an answer without them: left optional, the real model wrote either a pack or questions, never both (staging,
 // 12 of 12 tries, also after the prompt said the two are independent). An empty string / empty array means "none".
-const DRAFT_JSON_SCHEMA = z.toJSONSchema(BriefDraftSchema.required({ recommendedItem: true, recommendReason: true, questions: true }));
+// preview (HON-67 home) is required for the same reason, with its full shape; the parser still takes anything there.
+const DRAFT_JSON_SCHEMA = z.toJSONSchema(
+  BriefDraftSchema.extend({ preview: PreviewDraftSchema }).required({ recommendedItem: true, recommendReason: true, questions: true }),
+);
 
 const userContent = (data: BriefRequestedEvent['data']) =>
   `Gói: ${data.tier}\nFramework: ${data.framework}\nTemplate: ${data.templateId ?? 'không'}\n<customer_request>\n${data.prompt}\n</customer_request>` +
@@ -108,7 +117,12 @@ export async function generate(cfg: LlmConfig, data: BriefRequestedEvent['data']
   }
   if (!r.content) throw new Error('LLM returned empty content');
   const draft = BriefDraftSchema.parse(JSON.parse(r.content)); // invalid JSON/shape: retryable, sampling may differ
-  return { brief: assembleBrief(draft, data), model: r.model ?? cfg.model, ...sanitizeExtras(draft, !!data.answers?.length) };
+  return {
+    brief: assembleBrief(draft, data),
+    model: r.model ?? cfg.model,
+    ...sanitizeExtras(draft, !!data.answers?.length),
+    preview: sanitizePreview(draft.preview), // also when the customer answered: the sketch is redrawn from the new spec
+  };
 }
 
 class StreamUnsupported extends Error {}

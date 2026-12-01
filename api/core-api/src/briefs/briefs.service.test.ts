@@ -146,3 +146,100 @@ test('HON-73: a cancelled job gives its IP slot back, but create-and-cancel stay
   await assert.rejects(ctl.create(loop, { prompt: 'x' }), is429);
   await assert.rejects(ctl.cancel(loop, 'not-a-uuid'), (e) => e instanceof HttpException && e.getStatus() === 404);
 });
+
+// ---- HON-67 home (HON-74): content of the clickable sketch ----
+import { BriefGeneratedEventSchema } from '@grabcode/contracts/schemas';
+import { withoutBadPreview } from './briefs.consumer';
+
+const PREVIEW = {
+  brand: 'Spa Hoa Sen',
+  tagline: 'Thư giãn giữa phố',
+  items: [
+    { name: 'Gội đầu dưỡng sinh', detail: '150.000đ' },
+    { name: 'Massage chân', detail: '200.000đ' },
+    { name: 'Chăm sóc da', detail: '350.000đ' },
+  ],
+  cta: 'Đặt lịch',
+  accent: 'teal' as const,
+};
+
+test('HON-74: preview is stored with the brief and read back by GET', async () => {
+  const db = await testDb();
+  const svc = new BriefsService(db);
+  const job = await create(svc);
+  assert.equal(job.preview, null, 'no preview while PENDING');
+  await svc.markReady(job.id, brief(), { preview: PREVIEW });
+  const got = await svc.get(job.id);
+  assert.deepEqual(got?.preview, PREVIEW);
+  BriefJobSchema.parse(got);
+  // A job made from answers gets a preview too.
+  const answered = await create(svc, { answers: [{ question: 'Có thanh toán không?', answer: 'Không' }] });
+  await svc.markReady(answered.id, brief(), { preview: PREVIEW });
+  assert.deepEqual((await svc.get(answered.id))?.preview, PREVIEW);
+});
+
+test('HON-74: a malformed preview from a worker is stored as null and the brief is still READY', async () => {
+  const db = await testDb();
+  const svc = new BriefsService(db);
+  const bad = [
+    'Spa Hoa Sen',
+    { ...PREVIEW, accent: 'neon' },
+    { ...PREVIEW, items: PREVIEW.items.slice(0, 2) },
+    { ...PREVIEW, brand: 'x'.repeat(41) },
+    { ...PREVIEW, items: [...PREVIEW.items, ...PREVIEW.items, PREVIEW.items[0]] },
+  ];
+  for (const preview of bad) {
+    const job = await create(svc);
+    await svc.markReady(job.id, brief(), { preview });
+    const got = await svc.get(job.id);
+    assert.equal(got?.status, 'READY');
+    assert.equal(got?.preview, null, JSON.stringify(preview).slice(0, 60));
+    const [row] = await db.select({ preview: briefJobs.preview }).from(briefJobs).where(eq(briefJobs.id, job.id));
+    assert.equal(row.preview, null, 'nothing unchecked reaches the column');
+  }
+});
+
+test('HON-74: old jobs and old workers (no preview) read back as no preview', async () => {
+  const db = await testDb();
+  const svc = new BriefsService(db);
+  const [row] = await db.insert(briefJobs).values({ prompt: 'cũ', tier: 'STANDARD', framework: 'Next.js' }).returning();
+  assert.equal((await svc.get(row.id))?.preview, null);
+  await svc.markReady(row.id, brief()); // old worker event: no preview key
+  const got = await svc.get(row.id);
+  assert.equal(got?.status, 'READY');
+  assert.equal(got?.preview, null);
+  BriefJobSchema.parse(got);
+});
+
+test('HON-74: cancelled and failed jobs have no preview, even if a late result carries one', async () => {
+  const db = await testDb();
+  const svc = new BriefsService(db);
+  const cancelled = await create(svc);
+  await svc.cancel(cancelled.id);
+  await svc.markReady(cancelled.id, brief(), { preview: PREVIEW });
+  assert.equal((await svc.get(cancelled.id))?.preview, null);
+  const failed = await create(svc);
+  await svc.markFailed(failed.id, 'LLM 500');
+  await svc.markReady(failed.id, brief(), { preview: PREVIEW });
+  assert.equal((await svc.get(failed.id))?.preview, null);
+  // Even a row that somehow holds a preview does not show it unless READY.
+  await db.update(briefJobs).set({ preview: PREVIEW }).where(eq(briefJobs.id, failed.id));
+  assert.equal((await svc.get(failed.id))?.preview, null);
+});
+
+test('HON-74: brief.generated with a malformed preview still parses (preview dropped); a good one is kept', () => {
+  const event = (preview: unknown) => ({
+    event_id: '00000000-0000-4000-8000-000000000001',
+    type: SUBJECTS.BRIEF_GENERATED,
+    occurred_at: new Date().toISOString(),
+    data: { jobId: '00000000-0000-4000-8000-000000000002', brief: brief(), model: 'm', preview },
+  });
+  assert.equal(BriefGeneratedEventSchema.safeParse(event({ ...PREVIEW, accent: 'neon' })).success, false, 'the contract alone would reject it');
+  assert.equal(BriefGeneratedEventSchema.parse(withoutBadPreview(event({ ...PREVIEW, accent: 'neon' }))).data.preview, null);
+  assert.deepEqual(BriefGeneratedEventSchema.parse(withoutBadPreview(event(PREVIEW))).data.preview, PREVIEW);
+  const { preview: _p, ...oldData } = event(undefined).data;
+  const old = { ...event(undefined), data: oldData };
+  assert.equal(withoutBadPreview(old), old, 'an old worker event is passed through untouched');
+  assert.equal(withoutBadPreview('garbage'), 'garbage');
+  assert.equal(withoutBadPreview(null), null);
+});
