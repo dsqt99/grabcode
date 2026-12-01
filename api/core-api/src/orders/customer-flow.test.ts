@@ -65,6 +65,13 @@ test('HON-73: a retry with the same key returns the order already made, sequenti
   const both = await Promise.all([svc.create(me, input({ idempotencyKey: other })), svc.create(me, input({ idempotencyKey: other }))]);
   assert.equal(both[0].id, both[1].id);
   assert.deepEqual(await created(db), { orders: 2, events: 2 });
+
+  // A retry is not a new order: it neither changes the profile phone nor trips checks made for new orders.
+  await svc.create(me, input({ idempotencyKey: KEY, phone: '0987654321' }));
+  assert.equal((await userRow(db, customer.id)).phone, '0912345678');
+  await db.update(users).set({ phone: null }).where(eq(users.id, customer.id));
+  assert.equal((await svc.create(await userRow(db, customer.id), input({ idempotencyKey: KEY }))).id, first.id);
+  assert.deepEqual(await created(db), { orders: 2, events: 2 });
 });
 
 test('HON-73: no key keeps the old behaviour; one customer\'s key never returns another customer\'s order', async () => {

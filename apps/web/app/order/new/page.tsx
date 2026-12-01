@@ -181,7 +181,7 @@ function NewOrder() {
 
   const openConfirm = () => {
     // randomUUID needs a secure context (https / localhost); without it the order goes out keyless, as before HON-73.
-    orderKey.current = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : null;
+    orderKey.current = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : null;
     setError(null);
     setConfirming(true);
   };
