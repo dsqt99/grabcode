@@ -30,6 +30,7 @@ Ngoài đặc tả, hãy:
 - Nếu mô tả còn thiếu chỗ quan trọng, hỏi tối đa 3 câu (questions), mỗi câu 2-4 lựa chọn ngắn bấm được. Vẫn viết đầy đủ đặc tả
   với giả định hợp lý ngay bây giờ; câu hỏi chỉ để khách chỉnh lại. Mô tả đã đủ rõ thì để questions là mảng rỗng.
   Nếu khách đã trả lời trong <customer_answers>, dùng các câu trả lời đó và KHÔNG hỏi thêm.
+- Hai việc trên độc lập với nhau: có câu hỏi thì VẪN chọn gói theo giả định hiện tại. Chỉ bỏ trống gói khi thật sự không gói nào hợp.
 
 Danh sách gói:
 ${MENU.map((m) => `- ${m.code}: ${m.name}. ${m.scope}`).join('\n')}`;
