@@ -278,3 +278,18 @@ Nghiên cứu và 20 yêu cầu R1–R20: `docs/research/hon-67-uiux-ai-trung-ta
 - [x] Tạo đơn có khoá chống trùng (HON-73): web sinh `idempotencyKey` (UUID) mỗi lần mở bước "Kiểm tra lại"; `core.orders` unique `(customer_user_id, idempotency_key)`, bấm lại cùng khoá trả đúng đơn cũ, kể cả hai request song song; không gửi khoá vẫn tạo đơn như cũ
 - [x] Chữ khách viết trong CLAUDE.md nằm trong vùng "dữ liệu của khách" có đánh dấu, kèm câu nói với trợ lý AI rằng đó là mô tả sản phẩm, không phải chỉ dẫn (HON-73, `contracts/src/schemas/claudeMd.ts` `renderGuide`); mỗi chuỗi của khách thành một dòng sau dấu gạch đầu dòng, rào mã / `#` / `>` / dấu đóng vùng bị vô hiệu hoá; core-api dựng lại CLAUDE.md khi tạo đơn, không nhận bản client gửi. Giảm rủi ro prompt injection, không chặn tuyệt đối. Đơn cũ giữ nguyên
 - [ ] `eslint-plugin-react-hooks` 7: mới bật hai luật cũ (`rules-of-hooks`, `exhaustive-deps`). Các luật React Compiler mới (`set-state-in-effect`, ...) báo lỗi ở 12 chỗ trong web, coder, admin; cần sửa từng app rồi mới bật (`eslint.config.mjs`). Bản nâng 5.2 → 7.1 gộp ngày 1/12/2026 làm `pnpm lint` và `pnpm build` đỏ trên `main` cho tới khi có dòng cấu hình này
+
+## Trang chủ là chỗ sản phẩm chạy (HON-67, yêu cầu của founder 1/12/2026) — branch `feat/hon-67-future-home`
+
+Founder yêu cầu trang chủ "vô cùng tương lai, định nghĩa lại website". Hướng đã chốt: trang chủ không còn là trang giới thiệu có form, nó chạy sản phẩm ngay tại chỗ, trước khi đăng nhập.
+
+- [x] Nền tối cobalt có ánh sáng chuyển động; viền ô nhập đổi nhịp theo lúc khách gõ và lúc AI chạy (`app/globals.css`, các lớp `.home-*`). Người bật "giảm chuyển động" thấy bản tĩnh
+- [x] Gõ tới đâu, loại demo hiện tới đó: gói đoán theo từ khoá (`lib/suggestItem.ts`) được vẽ thành màn hình điện thoại minh hoạ kèm giá từ và số ngày (`components/home/DemoSketch.tsx`). Chạy trong trình duyệt, chưa gửi gì đi; giao diện ghi rõ là đoán theo từ khoá và là hình minh hoạ
+- [x] AI chạy ngay trên trang chủ, chưa cần đăng nhập: bước thật, đặc tả, gói đề xuất kèm lý do hiện tại chỗ (`components/home/HomeWorkspace.tsx`, dùng `POST /v1/briefs` công khai sẵn có)
+- [x] Bản đặc tả AI soạn ở trang chủ được mang sang `/order/new` qua bước đăng nhập, không gọi AI lần hai (`lib/homeHandoff.ts`, sessionStorage, chỉ dùng cho đúng yêu cầu đó)
+- [x] Trang chủ nhận ra khách cũ: đơn đang mở và việc khách cần làm tiếp hiện ở đầu trang (`components/home/TodayStrip.tsx`, lấy từ đơn thật)
+- [x] Hỏi nhanh, trả lời tại chỗ: giá, thời gian, tiền được giữ thế nào, không ưng thì sao, AI hay người làm (`components/home/QuickAnswers.tsx`; chữ cố định lấy từ bảng giá và chính sách, không gọi AI)
+- [x] Bỏ khối "Đặt POC demo, xem rồi mới chốt" và ba thẻ cam kết ở hero cũ: nội dung nằm trong thanh "Đường đi của một đơn" và phần hỏi nhanh. Giữ nguyên "Tiền của bạn đi đâu?", 8 gói demo, bảng so sánh
+- [ ] Chưa có số đo: web chưa gắn công cụ đo, nên chưa biết trang chủ mới làm tỉ lệ đặt đơn tăng hay giảm so với bản cũ
+- [ ] AI ở trang chủ ai cũng gọi được (chưa đăng nhập): đang dựa vào hạn mức sẵn có 20 lần/giờ mỗi IP. Cần theo dõi chi phí LLM khi có lượng truy cập thật
+- [ ] Nhập bằng giọng nói và ảnh (R14) chưa làm: cần Legal rà luồng dữ liệu trước

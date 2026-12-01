@@ -13,7 +13,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
 
 async function call(path: string, signal: AbortSignal | undefined, init?: RequestInit): Promise<BriefJob> {
   const res = await fetch(`${API_URL}${path}`, { ...init, signal, credentials: 'include', headers: { 'content-type': 'application/json' } });
-  if (!res.ok) throw new Error(`core-api ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`core-api ${res.status}`), { status: res.status });
   return res.json();
 }
 

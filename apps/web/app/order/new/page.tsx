@@ -17,6 +17,7 @@ import { createOrder, ordersApiEnabled, requestBrief } from '../../../lib/api';
 import { useAuth } from '@grabcode/auth-ui';
 import { genBrief } from '../../../lib/brief';
 import { clearDraft, loadDraft, saveDraft, type BriefVersion } from '../../../lib/orderDraft';
+import { clearHandoff, readHandoff } from '../../../lib/homeHandoff';
 import { newOrderId, saveOrder } from '../../../lib/orderStore';
 import { FRAMEWORKS, MENU, daysLabel, formatVnd, getTemplate, isMenuItem, menuItemOf, type MenuItem, type MenuItemCode } from '../../../lib/pricing';
 import { laterStage } from '../../../lib/briefStages';
@@ -108,6 +109,21 @@ function NewOrder() {
           return;
         }
       }
+      // The AI already wrote this brief on the home page, before login (HON-67 home): show it, do not ask twice.
+      // Only for the request the page was opened with (a draft may carry an edited one), and never for a template.
+      const h = templateId || asked !== initialPrompt ? null : readHandoff(asked);
+      if (h) {
+        const chosen = d ? d.itemChosen : itemChosen;
+        const pick = resolveItem({ chosen, current: d ? d.itemCode : itemCode, recommendation: h.recommendation, prompt: asked });
+        if (!chosen) setItemCode(pick.itemCode);
+        setRec(pick.reason && pick.itemCode ? { itemCode: pick.itemCode, reason: pick.reason } : null);
+        setQuestions(h.questions);
+        const version = { brief: h.brief, prompt: asked };
+        setCurrent(version);
+        setAi(version);
+        setAnalyzing(false);
+        return;
+      }
     }
     if (!asked.trim()) {
       setAnalyzing(false);
@@ -177,6 +193,8 @@ function NewOrder() {
   useEffect(() => {
     if (!hydrated) return; // never overwrite a saved draft before it has been restored
     saveDraft({ seed, prompt, current, ai, itemCode, itemChosen, rec, questions });
+    // From here the draft (tied to this account) carries the brief; the home page's copy is no longer needed.
+    if (current) clearHandoff();
   }, [hydrated, seed, prompt, current, ai, itemCode, itemChosen, rec, questions]);
 
   const openConfirm = () => {

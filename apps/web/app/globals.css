@@ -277,3 +277,62 @@
 }
 
 .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; vertical-align: middle; }
+
+/* ---- Home "night" workspace (HON-67): the dark canvas the home page works on. Unlayered, so it wins over the base
+   focus style: on this background the default dark-blue ring would not be visible. ---- */
+@property --home-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.home-night { background: #060b1f; }
+/* Light outline, and the base focus ring recoloured for the dark canvas. box-shadow is left alone: it also draws the
+   ring-1 borders of the buttons here. */
+.home-night :focus-visible { outline: 2px solid #bad1ff; outline-offset: 2px; --tw-ring-color: #bad1ff; --tw-ring-offset-color: #060b1f; }
+.home-glow { position: absolute; border-radius: 9999px; will-change: transform; }
+.home-glow-a {
+  left: -22vmax; top: -34vmax; width: 78vmax; height: 78vmax;
+  background: radial-gradient(closest-side, rgba(47, 102, 234, 0.6), rgba(47, 102, 234, 0) 72%);
+  animation: home-drift-a 24s ease-in-out infinite;
+}
+.home-glow-b {
+  right: -26vmax; top: 6%; width: 64vmax; height: 64vmax;
+  background: radial-gradient(closest-side, rgba(34, 211, 238, 0.26), rgba(34, 211, 238, 0) 70%);
+  animation: home-drift-b 30s ease-in-out infinite;
+}
+.home-grid {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 18%, #000 12%, transparent 76%);
+  mask-image: radial-gradient(ellipse 85% 65% at 50% 18%, #000 12%, transparent 76%);
+}
+/* Second line of the headline: light running through the words. */
+.home-ink {
+  background: linear-gradient(90deg, #8db2ff, #67e8f9 55%, #bad1ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* 1px living border of the box: calm when empty, awake while the customer types, fast while the AI works. */
+.home-aura {
+  background: conic-gradient(from var(--home-angle, 0deg), rgba(141, 178, 255, 0.22), #5a8bfa, #67e8f9, rgba(141, 178, 255, 0.22), #2f66ea, rgba(141, 178, 255, 0.22));
+  animation: home-spin 14s linear infinite;
+  transition: box-shadow 0.3s ease;
+}
+.home-aura[data-state='awake'] { animation-duration: 7s; box-shadow: 0 0 56px -10px rgba(47, 102, 234, 0.75); }
+.home-aura[data-state='busy'] { animation-duration: 2.4s; box-shadow: 0 0 72px -8px rgba(34, 211, 238, 0.6); }
+.home-rise { animation: home-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.home-scan { animation: home-scan 1.6s linear infinite; }
+@keyframes home-spin { to { --home-angle: 360deg; } }
+@keyframes home-drift-a { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(7%, 9%, 0) scale(1.12); } }
+@keyframes home-drift-b { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(-9%, -6%, 0) scale(1.18); } }
+@keyframes home-rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes home-scan { from { transform: translateY(-100%); } to { transform: translateY(320%); } }
+@media (prefers-reduced-motion: reduce) {
+  .home-glow, .home-aura, .home-rise { animation: none !important; }
+  .home-scan { display: none; }
+}
+/* Printed without background graphics, transparent text would vanish. */
+@media print {
+  .home-ink { background: none; color: inherit; }
+}
