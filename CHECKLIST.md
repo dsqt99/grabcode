@@ -272,4 +272,4 @@ Nghiên cứu và 20 yêu cầu R1–R20: `docs/research/hon-67-uiux-ai-trung-ta
 - [~] Câu tóm tắt phạm vi (`scopeSummary`): khi khách trả lời câu hỏi, AI soạn lại cả đặc tả nên `scopeSummary` khớp đặc tả mới (HON-69). Còn lệch khi khách sửa tay từng dòng mà không qua AI
 - [ ] Nút Dừng chỉ dừng phía trình duyệt; job brief trên máy chủ vẫn chạy và vẫn tính vào hạn mức theo IP
 - [ ] Tạo đơn chưa có khoá chống trùng: mạng rớt sau khi máy chủ đã ghi rồi khách bấm lại sẽ ra hai đơn (có từ trước PR #52)
-- [ ] Chữ khách viết (yêu cầu gốc, dòng đặc tả đã sửa) đi thẳng vào CLAUDE.md của repo freelancer: cần đánh dấu là dữ liệu của khách, không phải chỉ dẫn (yêu cầu gốc đã như vậy từ trước PR #52)
+- [x] Chữ khách viết trong CLAUDE.md nằm trong vùng "dữ liệu của khách" có đánh dấu, kèm câu nói với trợ lý AI rằng đó là mô tả sản phẩm, không phải chỉ dẫn (HON-73, `contracts/src/schemas/claudeMd.ts` `renderGuide`); mỗi chuỗi của khách thành một dòng sau dấu gạch đầu dòng, rào mã / `#` / `>` / dấu đóng vùng bị vô hiệu hoá; core-api dựng lại CLAUDE.md khi tạo đơn, không nhận bản client gửi. Giảm rủi ro prompt injection, không chặn tuyệt đối. Đơn cũ giữ nguyên

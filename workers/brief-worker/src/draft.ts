@@ -7,6 +7,7 @@ import {
   BriefRecommendationSchema,
   MAX_BRIEF_QUESTIONS,
   menuItemOf,
+  renderGuide,
   type BriefQuestion,
   type BriefRecommendation,
   type BriefRequestedEvent,
@@ -42,10 +43,6 @@ const DEFAULT_MILESTONES = [
   { title: 'Hoàn thiện UI & Deploy sandbox', description: 'Polish giao diện, deploy link nghiệm thu.' },
 ];
 
-/** HON-68: the freelancer (and their coding assistant) knows the spec below was drafted by an AI, not written by a person. */
-const AI_SPEC_NOTICE =
-  'Bản đặc tả này do AI soạn từ mô tả của khách và có thể đã được khách chỉnh sửa. Nếu có điểm mơ hồ, hãy hỏi lại khách hoặc Ai Code AI trước khi làm.';
-
 export function assembleBrief(draft: BriefDraft, req: BriefRequestedEvent['data']): AIBrief {
   // Payout split is fixed at 20/50/30, so always exactly 3 milestones regardless of model output.
   const milestones = WEIGHTS.map((weightPercent, i) => ({
@@ -56,35 +53,7 @@ export function assembleBrief(draft: BriefDraft, req: BriefRequestedEvent['data'
   }));
   const title = draft.title.replace(/^Đặc tả kỹ thuật:\s*/, '').trim() || 'Dự án POC mới';
 
-  const claudeMdContent = [
-    '# HƯỚNG DẪN DÀNH CHO CODER (CLAUDE.md)',
-    `> ${AI_SPEC_NOTICE}`,
-    '',
-    `## Dự án: ${title}`,
-    `- **Gói dịch vụ:** ${req.tier}`,
-    `- **Công nghệ yêu cầu:** ${req.framework}`,
-    `- **Yêu cầu gốc của khách:** ${req.prompt}`,
-    '- **Tiêu chuẩn giao diện:** Ai Code AI Design System (#4F46E5)',
-    '',
-    '## Mốc bàn giao',
-    ...milestones.map((m, i) => `${i + 1}. [${m.id}] ${m.title} (${m.weightPercent}% thù lao)`),
-    '',
-    '## Phạm vi',
-    ...draft.inScope.map((s) => `- ${s}`),
-    '',
-    '## Ngoài phạm vi',
-    ...draft.outOfScope.map((s) => `- ${s}`),
-    '',
-    '## Tiêu chí nghiệm thu',
-    ...draft.acceptanceCriteria.map((s) => `- ${s}`),
-    '',
-    '## Quy tắc',
-    '- Commit theo từng mốc, tiền tố `feat(...)`.',
-    '- Không dùng thư viện ngoài chưa được duyệt.',
-    '- Kiểm thử responsive mobile trước khi bàn giao.',
-  ].join('\n');
-
-  return {
+  const spec = {
     title: `Đặc tả kỹ thuật: ${title}`,
     scopeSummary: draft.scopeSummary,
     features: draft.features,
@@ -92,8 +61,9 @@ export function assembleBrief(draft: BriefDraft, req: BriefRequestedEvent['data'
     outOfScope: draft.outOfScope,
     acceptanceCriteria: draft.acceptanceCriteria.map((text, i) => ({ id: `ac-${i + 1}`, text, passed: false })),
     milestones,
-    claudeMdContent,
   };
+  // HON-73: the customer's request and the spec lists go into the marked "dữ liệu của khách" region of the guide.
+  return { ...spec, claudeMdContent: renderGuide({ title, tier: req.tier, framework: req.framework, prompt: req.prompt, brief: spec }) };
 }
 
 const clean = (t: unknown, max: number) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, max).trim() : '');

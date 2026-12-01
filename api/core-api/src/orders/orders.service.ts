@@ -13,6 +13,7 @@ import {
   orderCapMessage,
   payoutOf,
   releasesOnApproval,
+  renderGuide,
   REVISION_NOTE_MIN,
   type DeployRequestedEvent,
   type MilestoneEvent,
@@ -161,7 +162,11 @@ export class OrdersService {
     const est = estimateOrder(input.menuItem);
     if (est.priceVnd > MAX_ORDER_VND) throw new BadRequestException({ message: orderCapMessage() });
     // The customer only reviewed the plan: progress always starts from scratch, milestone ids come from the server.
-    const brief = freshBrief(input.brief);
+    const title = input.brief.title.replace(/^Đặc tả kỹ thuật:\s*/, '');
+    const reviewed = freshBrief(input.brief);
+    // HON-73: the freelancer's CLAUDE.md is rendered here from the brief fields, never taken from the client, so every
+    // customer string lands in the marked customer-data region whatever the request body says.
+    const brief = { ...reviewed, claudeMdContent: renderGuide({ title, tier: input.tier, framework: input.framework, prompt: input.prompt, brief: reviewed }) };
     const id = await this.db.transaction(async (tx) => {
       if (phone !== user.phone) await tx.update(users).set({ phone, updatedAt: sql`now()` }).where(eq(users.id, user.id));
       const [row] = await tx
@@ -170,7 +175,7 @@ export class OrdersService {
           customerUserId: user.id,
           tier: input.tier,
           menuItem: input.menuItem,
-          title: input.brief.title.replace(/^Đặc tả kỹ thuật:\s*/, ''),
+          title,
           prompt: input.prompt,
           templateId: input.templateId ?? null,
           framework: input.framework,

@@ -1,4 +1,5 @@
 import { AIBrief, SEED_TEMPLATES } from '@grabcode/contracts';
+import { renderGuide } from '@grabcode/contracts/schemas';
 import { daysLabel, getMenuItem, type MenuItemCode } from './pricing';
 
 function titleFrom(prompt: string): string {
@@ -54,30 +55,13 @@ export function genBrief(
     'Mã nguồn build thành công, vượt QA Gate (lint, build, security scan)',
   ].map((text, i) => ({ id: `ac-${i + 1}`, text, passed: false }));
 
-  const claudeMdContent = [
-    '# HƯỚNG DẪN DÀNH CHO CODER (CLAUDE.md)',
-    `## Dự án: ${title}`,
-    `- **Loại việc:** ${cfg.name} (${daysLabel(cfg.days)})`,
-    `- **Công nghệ yêu cầu:** ${framework}`,
-    `- **Yêu cầu gốc của khách:** ${prompt.trim() || '(trống)'}`,
-    '- **Tiêu chuẩn giao diện:** Ai Code AI Design System (#0B44CC)',
-    '',
-    '## Mốc bàn giao',
-    '1. [M1] Khởi tạo repo & Schema (20% thù lao)',
-    '2. [M2] Core logic & Data flow (50% thù lao)',
-    '3. [M3] Polish UI & Deploy sandbox (30% thù lao)',
-    '',
-    '## Phạm vi',
-    ...inScope.map((s) => `- ${s}`),
-    '',
-    '## Ngoài phạm vi',
-    ...outOfScope.map((s) => `- ${s}`),
-    '',
-    '## Quy tắc',
-    '- Commit theo từng mốc, tiền tố `feat(...)`.',
-    '- Không dùng thư viện ngoài chưa được duyệt.',
-    '- Kiểm thử responsive mobile trước khi bàn giao.',
-  ].join('\n');
+  const claudeMdContent = renderGuide({
+    title,
+    tier: `${cfg.name} (${daysLabel(cfg.days)})`,
+    framework,
+    prompt: prompt.trim(),
+    brief: { features, inScope, outOfScope, acceptanceCriteria, milestones },
+  });
 
   return {
     title: `Đặc tả kỹ thuật: ${title}`,
