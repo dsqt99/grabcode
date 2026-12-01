@@ -3,6 +3,7 @@ import { AckPolicy, connect, type ConsumerMessages, type NatsConnection } from '
 import {
   BriefFailedEventSchema,
   BriefGeneratedEventSchema,
+  BriefPreviewSchema,
   BriefProgressEventSchema,
   STREAM_NAME,
   STREAM_SUBJECTS,
@@ -11,6 +12,16 @@ import {
 import { BriefsService } from './briefs.service';
 
 const DURABLE = 'core-api-brief-results';
+
+/**
+ * A malformed preview must cost only the sketch, never the brief: without this, the event would fail to parse and be
+ * redelivered until max_deliver, leaving the job PENDING (the brief is how a customer gets to pay).
+ */
+export function withoutBadPreview(body: unknown): unknown {
+  const data = (body as { data?: Record<string, unknown> } | null)?.data;
+  if (!data || typeof data !== 'object' || data.preview == null || BriefPreviewSchema.safeParse(data.preview).success) return body;
+  return { ...(body as object), data: { ...data, preview: null } };
+}
 
 /** Applies brief-worker results (brief.generated / brief.failed) back to Postgres. */
 @Injectable()
@@ -46,7 +57,7 @@ export class BriefResultsConsumer implements OnApplicationBootstrap, OnApplicati
       try {
         const body = m.json<unknown>();
         if (m.subject === SUBJECTS.BRIEF_GENERATED) {
-          const e = BriefGeneratedEventSchema.parse(body);
+          const e = BriefGeneratedEventSchema.parse(withoutBadPreview(body));
           await this.briefs.markReady(e.data.jobId, e.data.brief, e.data);
         } else if (m.subject === SUBJECTS.BRIEF_PROGRESS) {
           const e = BriefProgressEventSchema.parse(body);

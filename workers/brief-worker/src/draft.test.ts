@@ -182,3 +182,75 @@ test('assembleBrief: the title prefix the model adds by itself is removed, with 
   assert.equal(titled('Trang đặt bàn quán cà phê'), 'Đặc tả kỹ thuật: Trang đặt bàn quán cà phê');
   assert.equal(titled('Đặc tả kỹ thuật'), 'Đặc tả kỹ thuật: Dự án POC mới');
 });
+
+// ---- HON-67 home: content of the clickable sketch ----
+import { BriefPreviewSchema } from '@grabcode/contracts/schemas';
+import { sanitizePreview } from './draft';
+
+const item = (n: number) => ({ name: `Món ${n}`, detail: `${n}0.000đ` });
+const PREVIEW = { brand: 'Cà phê Mộc', tagline: 'Cà phê rang xay, đặt bàn trong 1 phút', items: [1, 2, 3].map(item), cta: 'Đặt bàn', accent: 'amber' };
+
+test('sanitizePreview: a good preview is kept as is and passes the contract', () => {
+  const out = sanitizePreview(PREVIEW);
+  assert.deepEqual(out, PREVIEW);
+  BriefPreviewSchema.parse(out);
+});
+
+test('sanitizePreview: anything that is not an object gives null', () => {
+  for (const raw of [undefined, null, 'Cà phê Mộc', 42, true, [PREVIEW], () => PREVIEW]) assert.equal(sanitizePreview(raw), null);
+});
+
+test('sanitizePreview: fewer than 3 usable items gives no preview at all; more than 6 are cut to 6', () => {
+  assert.equal(sanitizePreview({ ...PREVIEW, items: [item(1), item(2)] }), null);
+  assert.equal(sanitizePreview({ ...PREVIEW, items: 'nhiều món' }), null);
+  assert.equal(sanitizePreview({ ...PREVIEW, items: undefined }), null);
+  assert.deepEqual(sanitizePreview({ ...PREVIEW, items: [1, 2, 3, 4, 5, 6, 7, 8].map(item) })?.items.map((i) => i.name), [1, 2, 3, 4, 5, 6].map((n) => `Món ${n}`));
+});
+
+test('sanitizePreview: an item without a name is dropped, and can bring the list under 3', () => {
+  const items = [item(1), { detail: 'không tên' }, { name: '   ', detail: 'x' }, 'chuỗi', null, item(2), { name: 'Món 3' }];
+  assert.deepEqual(sanitizePreview({ ...PREVIEW, items })?.items, [item(1), item(2), { name: 'Món 3', detail: '' }]);
+  assert.equal(sanitizePreview({ ...PREVIEW, items: [item(1), item(2), { detail: 'không tên' }] }), null);
+});
+
+test('sanitizePreview: an unknown accent becomes cobalt, a missing one too', () => {
+  assert.equal(sanitizePreview({ ...PREVIEW, accent: '#ff0000' })?.accent, 'cobalt');
+  assert.equal(sanitizePreview({ ...PREVIEW, accent: undefined })?.accent, 'cobalt');
+});
+
+test('sanitizePreview: whitespace folded, control characters removed, every string cut at the contract length', () => {
+  const long = 'x'.repeat(500);
+  const out = sanitizePreview({
+    brand: `  Cà\u0000 phê\n\tMộc‮  ${long}`,
+    tagline: long,
+    items: [{ name: long, detail: long }, item(2), item(3)],
+    cta: long,
+    accent: 'teal',
+  });
+  assert.ok(out);
+  assert.ok(out.brand.startsWith('Cà phê Mộc x'), out.brand);
+  assert.doesNotMatch(JSON.stringify(out), /\\u0000|\\n|\\t|‮/);
+  assert.deepEqual([out.brand.length, out.tagline.length, out.items[0].name.length, out.items[0].detail.length, out.cta.length], [40, 90, 60, 120, 30]);
+  BriefPreviewSchema.parse(out);
+});
+
+test('sanitizePreview: an empty brand, tagline or cta fails the contract and gives null, never an error', () => {
+  for (const k of ['brand', 'tagline', 'cta']) assert.equal(sanitizePreview({ ...PREVIEW, [k]: '  \n ' }), null, k);
+  assert.equal(sanitizePreview({ ...PREVIEW, brand: 12 }), null);
+});
+
+test('a draft without preview, or with a malformed one, is still a valid draft', () => {
+  const base = { title: 't', scopeSummary: 's', features: [], inScope: [], outOfScope: [], acceptanceCriteria: [], milestones: [] };
+  for (const preview of [undefined, 'bản phác', 7, [], { items: 'x' }]) {
+    const d = BriefDraftSchema.parse(preview === undefined ? base : { ...base, preview });
+    assert.equal(sanitizePreview(d.preview), null);
+  }
+});
+
+test('stage: the preview key written after milestones changes nothing, nor do its inner keys', () => {
+  const head = '{"title":"T","scopeSummary":"s","features":["a"],"inScope":["i"],"outOfScope":["o"],"acceptanceCriteria":["c"],"milestones":[{"title":"m","description":"d"}],"questions":[],';
+  const full = `${head}"preview":{"brand":"title","tagline":"features","items":[{"name":"milestones","detail":"d"}],"cta":"Đặt","accent":"teal"}}`;
+  for (let i = head.length; i <= full.length; i++) assert.equal(stageOfPartialJson(full.slice(0, i)), 'MILESTONES');
+  // A model that writes preview first (it should not): no step is reported for it.
+  assert.equal(stageOfPartialJson('{"preview":{"title":"x","features":[]},"ti'), null);
+});
