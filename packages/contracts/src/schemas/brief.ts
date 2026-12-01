@@ -104,7 +104,8 @@ export const BriefJobCreateSchema = z.object({
   answers: z.array(BriefAnswerSchema).max(MAX_BRIEF_QUESTIONS).optional(),
 });
 
-export const BriefJobStatusSchema = z.enum(['PENDING', 'READY', 'FAILED']);
+/** CANCELLED (HON-73): the customer pressed "Dừng"; a worker result arriving later is ignored. */
+export const BriefJobStatusSchema = z.enum(['PENDING', 'READY', 'FAILED', 'CANCELLED']);
 
 export const BriefJobSchema = z.object({
   id: z.string().uuid(),

@@ -14,11 +14,9 @@ import {
   type BriefProgressEvent,
   type BriefStage,
 } from '@grabcode/contracts/schemas';
-import { generate, isRetryable, type LlmConfig } from './llm';
+import { generate, isRetryable, llmEnv, NonRetryable, type LlmConfig } from './llm';
 
-const BASE_URL = (process.env.LLM_BASE_URL ?? 'https://vllm.anm05.com/v1').replace(/\/$/, '');
-const MODEL = process.env.LLM_MODEL ?? 'qwen-3.6-35b-a3b';
-const API_KEY = process.env.LLM_API_KEY ?? '';
+const { baseUrl: BASE_URL, model: MODEL, apiKey: API_KEY, configured: LLM_CONFIGURED } = llmEnv(process.env);
 /** HON-69 R4: ask the endpoint to stream so real steps can be reported. LLM_STREAM=0 keeps the old single call. */
 const CFG: LlmConfig = { baseUrl: BASE_URL, model: MODEL, apiKey: API_KEY, stream: process.env.LLM_STREAM !== '0', timeoutMs: 150_000 }; // below ack_wait: no redelivery mid-call
 const DURABLE = 'brief-worker';
@@ -57,6 +55,7 @@ async function handle(m: JsMsg) {
 
   const { jobId } = event.data;
   try {
+    if (!LLM_CONFIGURED) throw new NonRetryable('AI brief chưa được cấu hình: thiếu LLM_API_KEY');
     // Only steps beyond the last one reported are sent (never backwards); a failed publish must not fail the brief.
     let reported = 0;
     const onStage = (stage: BriefStage) => {
@@ -97,7 +96,7 @@ async function handle(m: JsMsg) {
 
 const messages = await (await js.consumers.get(STREAM_NAME, DURABLE)).consume();
 for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => void messages.close());
-console.log(`brief-worker started (model=${MODEL})`);
+console.log(`brief-worker started (model=${MODEL}, endpoint=${new URL(BASE_URL).host}${LLM_CONFIGURED ? '' : ', LLM_API_KEY missing: every brief will fail'})`);
 for await (const m of messages) {
   await handle(m).catch((err) => {
     console.error('handler crashed', err);
