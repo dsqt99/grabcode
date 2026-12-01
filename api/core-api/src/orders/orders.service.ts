@@ -178,8 +178,19 @@ export class OrdersService {
           priceVnd: est.priceVnd,
           payoutVnd: payoutOf(est.priceVnd),
           etaHours: est.etaHours,
+          idempotencyKey: input.idempotencyKey ?? null,
         })
+        // HON-73: the unique (customer, key) index decides, so two concurrent retries still make one order.
+        .onConflictDoNothing({ target: [orders.customerUserId, orders.idempotencyKey] })
         .returning();
+      if (!row) {
+        // Retry of a request that already created the order (the response was lost): hand that order back.
+        const [prev] = await tx
+          .select({ id: orders.id })
+          .from(orders)
+          .where(and(eq(orders.customerUserId, user.id), eq(orders.idempotencyKey, input.idempotencyKey!)));
+        return prev.id;
+      }
       await emit(tx, row, null);
       return row.id;
     });

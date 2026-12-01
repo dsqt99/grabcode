@@ -82,6 +82,8 @@ function NewOrder() {
   const needPhone = ordersApiEnabled && !(me?.phone && normalizeVnPhone(me.phone));
   const validPhone = normalizeVnPhone(phone);
   const ctrl = useRef<AbortController | null>(null);
+  /** HON-73: one key per opening of "Kiểm tra lại", so "Thử lại" after a lost response returns the same order. */
+  const orderKey = useRef<string | null>(null);
   chosenRef.current = itemChosen;
 
   useEffect(() => {
@@ -177,6 +179,12 @@ function NewOrder() {
     saveDraft({ seed, prompt, current, ai, itemCode, itemChosen, rec, questions });
   }, [hydrated, seed, prompt, current, ai, itemCode, itemChosen, rec, questions]);
 
+  const openConfirm = () => {
+    // randomUUID needs a secure context (https / localhost); without it the order goes out keyless, as before HON-73.
+    orderKey.current = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : null;
+    setError(null);
+    setConfirming(true);
+  };
   const stop = () => {
     ctrl.current?.abort();
     setAnalyzing(false);
@@ -225,7 +233,16 @@ function NewOrder() {
       // DRAFT at the item's "giá từ"; the order page shows the transfer QR once an admin quoted the price.
       setError(null);
       try {
-        const created = await createOrder({ prompt, menuItem: item.code, templateId, framework, brief, acceptTerms: true, ...(needPhone && validPhone ? { phone: validPhone } : {}) });
+        const created = await createOrder({
+          prompt,
+          menuItem: item.code,
+          templateId,
+          framework,
+          brief,
+          acceptTerms: true,
+          ...(needPhone && validPhone ? { phone: validPhone } : {}),
+          ...(orderKey.current ? { idempotencyKey: orderKey.current } : {}),
+        });
         clearDraft();
         router.push(`/order/${created.id}`);
       } catch (e) {
@@ -368,7 +385,7 @@ function NewOrder() {
             </div>
           </div>
 
-          <EscrowCheckout item={item} disabled={!brief || analyzing || !!blocker} hint={blocker} onConfirm={() => (setError(null), setConfirming(true))}>
+          <EscrowCheckout item={item} disabled={!brief || analyzing || !!blocker} hint={blocker} onConfirm={openConfirm}>
             {needPhone && (
               <div>
                 <label htmlFor="phone" className="label">Số điện thoại (Zalo)</label>

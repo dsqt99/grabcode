@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, bigserial, boolean, index, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, bigserial, boolean, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { AIBrief } from '@grabcode/contracts';
 import { BRIEF_STAGES, type BriefAnswer, type BriefQuestion, type CoderProfileDetails, type NotificationPrefs, type RefundAccount, type Sandbox } from '@grabcode/contracts/schemas';
 
@@ -165,10 +165,17 @@ export const orders = core.table(
     paymentReportedAt: timestamp('payment_reported_at', { withTimezone: true }),
     // Cloud Run preview (S5), written from deploy-worker results.
     sandbox: jsonb('sandbox').$type<Sandbox>(),
+    /** Client key of POST /v1/orders (HON-73), unique per customer: a retry returns this order. Null for clients that send none. */
+    idempotencyKey: uuid('idempotency_key'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('orders_customer_idx').on(t.customerUserId), index('orders_coder_idx').on(t.coderUserId), index('orders_status_idx').on(t.status)],
+  (t) => [
+    index('orders_customer_idx').on(t.customerUserId),
+    index('orders_coder_idx').on(t.coderUserId),
+    index('orders_status_idx').on(t.status),
+    uniqueIndex('orders_customer_idempotency_key_idx').on(t.customerUserId, t.idempotencyKey),
+  ],
 );
 
 // One private GitHub repo per order.
