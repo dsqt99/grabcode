@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AIBriefSchema, BriefAnswerSchema, BriefQuestionSchema, BriefRecommendationSchema, BriefStageSchema, MAX_BRIEF_QUESTIONS, OrderTierSchema, QaResultSchema } from './brief';
+import { AIBriefSchema, BriefAnswerSchema, BriefPreviewSchema, BriefQuestionSchema, BriefRecommendationSchema, BriefStageSchema, MAX_BRIEF_QUESTIONS, OrderTierSchema, QaResultSchema } from './brief';
 import { OrderStatusSchema, type OrderStatus } from './order';
 import { OrderIdSchema } from './repo';
 
@@ -71,6 +71,8 @@ export const BriefGeneratedEventSchema = envelope(
     /** HON-69: pack proposal and follow-up questions, already checked by the worker (MENU code, at most 3 questions). */
     recommendation: BriefRecommendationSchema.nullish(),
     questions: z.array(BriefQuestionSchema).max(MAX_BRIEF_QUESTIONS).optional(),
+    /** HON-67 home: content of the clickable sketch, already checked by the worker; null/absent = none. */
+    preview: BriefPreviewSchema.nullish(),
   }),
 );
 

@@ -4695,6 +4695,76 @@
               "additionalProperties": false
             }
           },
+          "preview": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "brand": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "tagline": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 90
+                  },
+                  "items": {
+                    "minItems": 3,
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "detail": {
+                          "type": "string",
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "detail"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "cta": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30
+                  },
+                  "accent": {
+                    "type": "string",
+                    "enum": [
+                      "cobalt",
+                      "teal",
+                      "rose",
+                      "amber",
+                      "violet",
+                      "emerald"
+                    ]
+                  }
+                },
+                "required": [
+                  "brand",
+                  "tagline",
+                  "items",
+                  "cta",
+                  "accent"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "stage": {
             "anyOf": [
               {
