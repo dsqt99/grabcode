@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, bigserial, boolean, index, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import type { AIBrief } from '@grabcode/contracts';
-import type { CoderProfileDetails, NotificationPrefs, RefundAccount, Sandbox } from '@grabcode/contracts/schemas';
+import { BRIEF_STAGES, type BriefAnswer, type BriefQuestion, type CoderProfileDetails, type NotificationPrefs, type RefundAccount, type Sandbox } from '@grabcode/contracts/schemas';
 
 export const core = pgSchema('core');
 
@@ -14,6 +14,12 @@ export const briefJobs = core.table('brief_jobs', {
   framework: text('framework').notNull(),
   brief: jsonb('brief').$type<AIBrief>(),
   error: text('error'),
+  // HON-69: all nullable, so jobs written before this migration still read back as "no proposal, no questions".
+  recommendedItem: text('recommended_item'),
+  recommendReason: text('recommend_reason'),
+  questions: jsonb('questions').$type<BriefQuestion[]>(),
+  answers: jsonb('answers').$type<BriefAnswer[]>(),
+  stage: text('stage', { enum: BRIEF_STAGES }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

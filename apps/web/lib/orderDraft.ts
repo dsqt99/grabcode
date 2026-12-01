@@ -1,5 +1,6 @@
 import type { AIBrief } from '@grabcode/contracts';
-import { AIBriefSchema } from '@grabcode/contracts/schemas';
+import { AIBriefSchema, BriefRecommendationSchema, type BriefQuestion, type BriefRecommendation } from '@grabcode/contracts/schemas';
+import { usableQuestions } from './briefQuestions';
 import { isMenuItem, type MenuItemCode } from './pricing';
 
 // What the customer typed and edited on /order/new, kept for this tab so a reload or a failed AI call never
@@ -23,6 +24,10 @@ export interface OrderDraft {
   itemCode: MenuItemCode | null;
   /** The customer picked the pack themselves: a new analysis must not replace it. */
   itemChosen: boolean;
+  /** The AI's pack proposal with its reason (HON-69 R1): shown again after a reload. */
+  rec: BriefRecommendation | null;
+  /** Questions the customer has not answered or skipped yet (HON-69 R2). */
+  questions: BriefQuestion[];
 }
 
 // Re-validated: the saved shape may predate a deploy.
@@ -43,6 +48,9 @@ export function loadDraft(seed: string): OrderDraft | null {
       ai: versionOrNull(d.ai),
       itemCode: isMenuItem(d.itemCode) ? d.itemCode : null,
       itemChosen: d.itemChosen === true,
+      // Drafts saved before HON-69 have neither field.
+      rec: BriefRecommendationSchema.safeParse(d.rec).data ?? null,
+      questions: usableQuestions(d.questions),
     };
   } catch {
     return null; // storage blocked or corrupt JSON: start fresh

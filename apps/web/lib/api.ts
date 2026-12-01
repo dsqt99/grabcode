@@ -1,5 +1,5 @@
 import { onRealtimeHint, type AIBrief } from '@grabcode/contracts';
-import type { BriefJob, ChatList, ChatMessage, OrderCreate, OrderDto, OrderList, OrderRepo, OrderStatus, PaymentInstructions, RealtimeHint, RefundAccount, RefundAccountResponse } from '@grabcode/contracts/schemas';
+import type { BriefAnswer, BriefJob, BriefQuestion, BriefRecommendation, BriefStage, ChatList, ChatMessage, OrderCreate, OrderDto, OrderList, OrderRepo, OrderStatus, PaymentInstructions, RealtimeHint, RefundAccount, RefundAccountResponse } from '@grabcode/contracts/schemas';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 const POLL_MS = 1500;
@@ -17,24 +17,34 @@ async function call(path: string, signal: AbortSignal, init?: RequestInit): Prom
   return res.json();
 }
 
+/** What the AI sent back: the spec, the pack it proposes (with why), and follow-up questions (empty on older servers). */
+export interface BriefOutcome {
+  brief: AIBrief;
+  recommendation: BriefRecommendation | null;
+  questions: BriefQuestion[];
+}
+
 /**
  * Ask core-api for an AI brief (async job: POST, then poll until READY/FAILED).
  * Returns null when no API is configured; throws on FAILED, timeout or network error.
+ * onStage gets the step the AI is really on, only when the server reports one (HON-69 R4).
  */
 export async function requestBrief(
-  input: { prompt: string; templateId: string | null; framework: string },
+  input: { prompt: string; templateId: string | null; framework: string; answers?: BriefAnswer[] },
   signal: AbortSignal,
-): Promise<AIBrief | null> {
+  onStage?: (stage: BriefStage) => void,
+): Promise<BriefOutcome | null> {
   if (!API_URL || !input.prompt.trim()) return null;
   let job = await call('/v1/briefs', signal, { method: 'POST', body: JSON.stringify(input) });
   const deadline = Date.now() + TIMEOUT_MS;
   while (job.status === 'PENDING') {
+    if (job.stage) onStage?.(job.stage);
     if (Date.now() > deadline) throw new Error('brief timeout');
     await sleep(POLL_MS, signal);
     job = await call(`/v1/briefs/${job.id}`, signal);
   }
   if (job.status === 'FAILED' || !job.brief) throw new Error(job.error ?? 'brief failed');
-  return job.brief;
+  return { brief: job.brief, recommendation: job.recommendation ?? null, questions: job.questions ?? [] };
 }
 
 // ---- Orders (S1). All need the gc_session cookie; only used when API_URL is set. ----

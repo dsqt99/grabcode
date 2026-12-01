@@ -2,6 +2,8 @@
 
 import { useId, useState } from 'react';
 import { BRAND, type AIBrief } from '@grabcode/contracts';
+import type { BriefStage } from '@grabcode/contracts/schemas';
+import { stepStates } from '../lib/briefStages';
 import { ITEM_MAX, LIST_MAX, addItem, editItem, moveScope, removeItem, type BriefList } from '../lib/briefEdit';
 
 interface Props {
@@ -9,6 +11,8 @@ interface Props {
   analyzing: boolean;
   /** Seconds since this analysis started: a real clock, not a progress estimate. */
   elapsed: number;
+  /** Step the AI is really on, as the server reports it; absent = not reported (older server, endpoint without streaming). */
+  stage?: BriefStage | null;
   onStop: () => void;
   /** The customer changed a line of the brief (HON-67 R3). */
   onChange: (next: AIBrief) => void;
@@ -135,11 +139,15 @@ function EditableList({ items, icon, tone, addLabel, onEdit, onRemove, onAdd, mo
   );
 }
 
-export default function AIBriefViewer({ brief, analyzing, elapsed, onStop, onChange, edited, onUndo, onReset }: Props) {
+export default function AIBriefViewer({ brief, analyzing, elapsed, stage, onStop, onChange, edited, onUndo, onReset }: Props) {
   if (analyzing) {
+    const steps = stepStates(stage);
+    const doing = steps?.find((x) => x.state === 'doing');
     // Skeleton shaped like the brief; no fake progress bar (it never matched the real analysis time).
     return (
-      <div className="card space-y-4" aria-busy="true">
+      <div className="card space-y-4">
+        {/* Outside aria-busy and always present, so every change of step is announced, the first one included. */}
+        <p className="sr-only" role="status">{doing ? `Bước hiện tại: ${doing.label}` : 'AI đang soạn đặc tả.'}</p>
         <div className="flex items-center justify-between gap-3">
           <p role="status" className="flex items-center gap-2 text-sm font-semibold text-stone-900">
             <span className="material-symbols-outlined text-brand-600" aria-hidden>auto_awesome</span>
@@ -150,8 +158,25 @@ export default function AIBriefViewer({ brief, analyzing, elapsed, onStop, onCha
             Dừng
           </button>
         </div>
+        {steps ? (
+          // Only the step in progress is announced, and only when it changes.
+          <>
+            <ol className="space-y-1.5 text-sm" aria-label="Các bước AI đang làm">
+              {steps.map((x) => (
+                <li key={x.stage} aria-current={x.state === 'doing' ? 'step' : undefined} className={`flex min-h-[28px] items-center gap-2 ${x.state === 'todo' ? 'text-stone-500' : x.state === 'doing' ? 'font-semibold text-stone-900' : 'text-stone-700'}`}>
+                  <span className={`material-symbols-outlined text-[20px]! ${x.state === 'done' ? 'text-teal-600' : x.state === 'doing' ? 'text-brand-600 motion-safe:animate-spin' : 'text-stone-400'}`} aria-hidden>
+                    {x.state === 'done' ? 'check_circle' : x.state === 'doing' ? 'progress_activity' : 'radio_button_unchecked'}
+                  </span>
+                  {x.label}
+                  <span className="sr-only">{x.state === 'done' ? ' (xong)' : x.state === 'doing' ? ' (đang làm)' : ' (chưa tới)'}</span>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : null}
         {/* aria-hidden: a screen reader should not hear a new number every second. */}
         <p className="text-sm tabular-nums text-stone-600" aria-hidden>Đã chạy {elapsed} giây.</p>
+        <div className="space-y-4" aria-busy="true">
         <div className="skeleton h-6 w-3/5" />
         <div className="space-y-2">
           <div className="skeleton h-4 w-full" />
@@ -162,6 +187,7 @@ export default function AIBriefViewer({ brief, analyzing, elapsed, onStop, onCha
           <div className="skeleton h-24" />
           <div className="skeleton h-24" />
           <div className="skeleton h-24" />
+        </div>
         </div>
       </div>
     );

@@ -1,4 +1,4 @@
-import type { MenuItemCode } from './pricing';
+import { isMenuItem, type MenuItemCode } from './pricing';
 
 /** Lowercase, no Vietnamese diacritics: customers often type without accents. */
 const plain = (s: string) =>
@@ -27,4 +27,20 @@ const RULES: [MenuItemCode, RegExp][] = [
 export function suggestItem(prompt: string): MenuItemCode | null {
   const p = plain(prompt);
   return RULES.find(([, re]) => re.test(p))?.[0] ?? null;
+}
+
+/**
+ * The pack to show after an analysis (HON-69 R1). The customer's own pick always wins; otherwise the AI's proposal
+ * (with its reason), otherwise the keyword guess as before. The AI's code is checked against the menu here too.
+ */
+export function resolveItem(o: {
+  chosen: boolean;
+  current: MenuItemCode | null;
+  recommendation: { itemCode: string; reason: string } | null | undefined;
+  prompt: string;
+}): { itemCode: MenuItemCode | null; reason: string | null } {
+  if (o.chosen) return { itemCode: o.current, reason: null };
+  const rec = o.recommendation;
+  if (rec && isMenuItem(rec.itemCode) && rec.reason.trim()) return { itemCode: rec.itemCode, reason: rec.reason.trim() };
+  return { itemCode: suggestItem(o.prompt), reason: null };
 }

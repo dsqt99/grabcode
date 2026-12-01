@@ -12,6 +12,7 @@ import {
 } from '../src/schemas/brief.ts';
 import {
   BriefFailedEventSchema,
+  BriefProgressEventSchema,
   BriefGeneratedEventSchema,
   BriefRequestedEventSchema,
   RepoFailedEventSchema,
@@ -739,6 +740,7 @@ write('openapi/core-api.openapi.json', {
 write('events/brief.requested.schema.json', schema(BriefRequestedEventSchema));
 write('events/brief.generated.schema.json', schema(BriefGeneratedEventSchema));
 write('events/brief.failed.schema.json', schema(BriefFailedEventSchema));
+write('events/brief.progress.schema.json', schema(BriefProgressEventSchema));
 write('events/repo.requested.schema.json', schema(RepoRequestedEventSchema));
 write('events/repo.provisioned.schema.json', schema(RepoProvisionedEventSchema));
 write('events/repo.failed.schema.json', schema(RepoFailedEventSchema));

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AIBriefSchema, OrderTierSchema, QaResultSchema } from './brief';
+import { AIBriefSchema, BriefAnswerSchema, BriefQuestionSchema, BriefRecommendationSchema, BriefStageSchema, MAX_BRIEF_QUESTIONS, OrderTierSchema, QaResultSchema } from './brief';
 import { OrderStatusSchema, type OrderStatus } from './order';
 import { OrderIdSchema } from './repo';
 
@@ -13,6 +13,7 @@ export const SUBJECTS = {
   BRIEF_REQUESTED: 'brief.requested',
   BRIEF_GENERATED: 'brief.generated',
   BRIEF_FAILED: 'brief.failed',
+  BRIEF_PROGRESS: 'brief.progress',
   REPO_REQUESTED: 'repo.requested',
   REPO_PROVISIONED: 'repo.provisioned',
   REPO_FAILED: 'repo.failed',
@@ -56,12 +57,21 @@ export const BriefRequestedEventSchema = envelope(
     tier: OrderTierSchema,
     templateId: z.string().nullable(),
     framework: z.string(),
+    /** Customer answers to an earlier round of questions (HON-69 R2); absent = first round, the AI may ask. */
+    answers: z.array(BriefAnswerSchema).max(MAX_BRIEF_QUESTIONS).optional(),
   }),
 );
 
 export const BriefGeneratedEventSchema = envelope(
   SUBJECTS.BRIEF_GENERATED,
-  z.object({ jobId: z.string().uuid(), brief: AIBriefSchema, model: z.string() }),
+  z.object({
+    jobId: z.string().uuid(),
+    brief: AIBriefSchema,
+    model: z.string(),
+    /** HON-69: pack proposal and follow-up questions, already checked by the worker (MENU code, at most 3 questions). */
+    recommendation: BriefRecommendationSchema.nullish(),
+    questions: z.array(BriefQuestionSchema).max(MAX_BRIEF_QUESTIONS).optional(),
+  }),
 );
 
 export const BriefFailedEventSchema = envelope(
@@ -69,9 +79,16 @@ export const BriefFailedEventSchema = envelope(
   z.object({ jobId: z.string().uuid(), error: z.string(), retryable: z.boolean() }),
 );
 
+/** HON-69 R4: brief-worker reached this step of the real LLM output. Only sent when the endpoint streams. */
+export const BriefProgressEventSchema = envelope(
+  SUBJECTS.BRIEF_PROGRESS,
+  z.object({ jobId: z.string().uuid(), stage: BriefStageSchema }),
+);
+
 export type BriefRequestedEvent = z.infer<typeof BriefRequestedEventSchema>;
 export type BriefGeneratedEvent = z.infer<typeof BriefGeneratedEventSchema>;
 export type BriefFailedEvent = z.infer<typeof BriefFailedEventSchema>;
+export type BriefProgressEvent = z.infer<typeof BriefProgressEventSchema>;
 
 export const RepoRequestedEventSchema = envelope(
   SUBJECTS.REPO_REQUESTED,

@@ -4334,6 +4334,29 @@
             "default": "Next.js 15 + Tailwind CSS",
             "type": "string",
             "maxLength": 200
+          },
+          "answers": {
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "answer": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "question",
+                "answer"
+              ]
+            }
           }
         },
         "required": [
@@ -4556,6 +4579,93 @@
                   "claudeMdContent"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "itemCode": {
+                    "type": "string",
+                    "enum": [
+                      "DEMO_LANDING",
+                      "DEMO_SHOP",
+                      "DEMO_CHATBOT",
+                      "DEMO_SHEETS_SYNC",
+                      "DEMO_BOOKING",
+                      "APP_CHECKUP",
+                      "DEMO_AI_DOCS",
+                      "DEMO_APP_FLOW"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "itemCode",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "questions": {
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "options": {
+                  "minItems": 2,
+                  "maxItems": 4,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "options"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "SUMMARY",
+                  "FEATURES",
+                  "SCOPE",
+                  "ACCEPTANCE",
+                  "MILESTONES"
+                ]
               },
               {
                 "type": "null"
