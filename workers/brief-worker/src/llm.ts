@@ -32,11 +32,17 @@ Ngoài đặc tả, hãy:
   Nếu khách đã trả lời trong <customer_answers>, dùng các câu trả lời đó và KHÔNG hỏi thêm.
 - Hai việc trên độc lập với nhau: có câu hỏi thì VẪN chọn gói theo giả định hiện tại. Chỉ bỏ trống gói khi thật sự không gói nào hợp.
 - Viết preview: nội dung minh hoạ cho bản phác SẢN PHẨM CỦA KHÁCH (trang hay ứng dụng khách muốn có), không phải giá hay cam kết
-  của ${BRAND.name}. brand là tên tiệm hoặc sản phẩm khách nêu trong yêu cầu; khách không nêu thì đặt một tên hợp lý
-  cho đúng ngành của họ (ví dụ "Tiệm Áo Mây"), không dùng tên ${BRAND.name} và không có các chữ AI, Demo, POC, Shop mẫu.
-  tagline là một dòng ngắn dưới tên. items có 3-6 mục tuỳ loại demo: sản phẩm hoặc dịch vụ thì name là tên, detail là giá;
-  chatbot thì name là câu khách hay hỏi, detail là câu trả lời; loại khác thì là các bước hoặc dòng dữ liệu, detail là ghi chú ngắn.
-  cta là chữ trên nút chính. Viết ngắn, đúng giới hạn: brand 40, tagline 90, name 60, detail 120, cta 30 ký tự.
+  của ${BRAND.name}.
+  brand: khách có nêu tên tiệm hoặc sản phẩm thì chép đúng tên đó, không sửa. Khách không nêu thì tự đặt một tên tiếng Việt
+  hợp ngành của họ; tên tự đặt không dùng tên ${BRAND.name} và không có các chữ AI, Demo, POC, mẫu.
+  tagline: một dòng ngắn dưới tên.
+  items: 3-6 mục, mỗi mục là MỘT thứ mà màn hình liệt kê, tuỳ gói bạn chọn ở recommendedItem:
+  · DEMO_LANDING, DEMO_SHOP, DEMO_BOOKING: name là tên một sản phẩm hoặc dịch vụ, detail là giá của nó.
+    Không đưa giỏ hàng, nút bấm, phí ship hay bước thao tác vào items.
+  · DEMO_CHATBOT, DEMO_AI_DOCS: name là một câu khách hàng hay hỏi (kết thúc bằng dấu ?), detail là câu trả lời của bot.
+  · DEMO_SHEETS_SYNC: name là một đơn hàng (mã đơn và kênh bán), detail là nội dung đơn và số tiền.
+  · Gói khác hoặc không chọn gói: name là một bước của luồng chính, detail là ghi chú ngắn cho bước đó.
+  cta: chữ trên nút chính. Viết ngắn, đúng giới hạn: brand 40, tagline 90, name 60, detail 120, cta 30 ký tự.
   accent chọn một trong: ${BRIEF_PREVIEW_ACCENTS.join(', ')}.
 
 Danh sách gói:
