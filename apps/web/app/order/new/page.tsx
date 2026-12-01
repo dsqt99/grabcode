@@ -12,6 +12,7 @@ import ConfirmSheet from '../../../components/ConfirmSheet';
 import EscrowCheckout from '../../../components/EscrowCheckout';
 import Navbar from '../../../components/Navbar';
 import SupportContact from '../../../components/SupportContact';
+import { AI_DATA_NOTICE } from '../../../lib/aiNotice';
 import { createOrder, ordersApiEnabled, requestBrief } from '../../../lib/api';
 import { useAuth } from '@grabcode/auth-ui';
 import { genBrief } from '../../../lib/brief';
@@ -289,7 +290,8 @@ function NewOrder() {
           <div className="min-w-0 space-y-4 md:space-y-6">
             <div className="card space-y-3">
               <label htmlFor="prompt" className="label">Yêu cầu của bạn</label>
-              <textarea id="prompt" rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} className="field resize-none" placeholder="Mô tả demo bạn cần (một tính năng chính)…" />
+              <textarea id="prompt" rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} className="field resize-none" placeholder="Mô tả demo bạn cần (một tính năng chính)…" aria-describedby="prompt-data" />
+              <p id="prompt-data" className="help mt-0">{AI_DATA_NOTICE}</p>
               {stale && (
                 <p className="banner-warn" role="status">
                   <span className="material-symbols-outlined text-[20px]!" aria-hidden>info</span>

@@ -42,6 +42,10 @@ const DEFAULT_MILESTONES = [
   { title: 'Hoàn thiện UI & Deploy sandbox', description: 'Polish giao diện, deploy link nghiệm thu.' },
 ];
 
+/** HON-68: the freelancer (and their coding assistant) knows the spec below was drafted by an AI, not written by a person. */
+const AI_SPEC_NOTICE =
+  'Bản đặc tả này do AI soạn từ mô tả của khách và có thể đã được khách chỉnh sửa. Nếu có điểm mơ hồ, hãy hỏi lại khách hoặc Ai Code AI trước khi làm.';
+
 export function assembleBrief(draft: BriefDraft, req: BriefRequestedEvent['data']): AIBrief {
   // Payout split is fixed at 20/50/30, so always exactly 3 milestones regardless of model output.
   const milestones = WEIGHTS.map((weightPercent, i) => ({
@@ -54,6 +58,8 @@ export function assembleBrief(draft: BriefDraft, req: BriefRequestedEvent['data'
 
   const claudeMdContent = [
     '# HƯỚNG DẪN DÀNH CHO CODER (CLAUDE.md)',
+    `> ${AI_SPEC_NOTICE}`,
+    '',
     `## Dự án: ${title}`,
     `- **Gói dịch vụ:** ${req.tier}`,
     `- **Công nghệ yêu cầu:** ${req.framework}`,

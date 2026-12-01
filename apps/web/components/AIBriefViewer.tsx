@@ -216,6 +216,8 @@ export default function AIBriefViewer({ brief, analyzing, elapsed, stage, onStop
           <span className="chip-info"><span className="material-symbols-outlined text-[16px]!" aria-hidden>smart_toy</span>Do AI soạn</span>
           {edited && <span className="chip-warn"><span className="material-symbols-outlined text-[16px]!" aria-hidden>edit</span>Bạn đã sửa</span>}
         </div>
+        {/* HON-68: said in a full sentence before the spec, because the chip alone is easy to miss. */}
+        <p className="mb-3 text-sm text-stone-700">Bản đặc tả này do AI soạn từ mô tả của bạn. AI có thể hiểu sai hoặc thiếu ý, hãy đọc kỹ và sửa trước khi đặt đơn.</p>
         <h2 className="font-display text-lg font-bold text-stone-900 md:text-xl">{brief.title}</h2>
         <p className="mt-1 text-sm text-stone-600">{brief.scopeSummary}</p>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">

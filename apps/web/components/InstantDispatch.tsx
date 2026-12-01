@@ -7,6 +7,7 @@ import { useCurrency } from '../lib/currency';
 import { MAX_ORDER_VND } from '@grabcode/contracts/schemas';
 import { MENU } from '../lib/pricing';
 import { BRAND } from '@grabcode/contracts';
+import { AI_DATA_NOTICE } from '../lib/aiNotice';
 
 const MIN_PROMPT = 10;
 const FROM_PRICE = Math.min(...MENU.map((m) => m.fromPriceVnd));
@@ -40,6 +41,8 @@ export default function InstantDispatch() {
           Bạn muốn làm gì?
         </h2>
         <p className="mt-1 text-sm text-stone-600">Kể bằng lời thường, không cần biết kỹ thuật. AI soạn đặc tả và đề xuất gói, bạn sửa được từng dòng.</p>
+        {/* HON-68 (Luật 134/2025/QH15, Điều 11): the customer knows this is an AI before typing. */}
+        <p className="mt-1 text-sm text-stone-600">Bạn đang trao đổi với AI, không phải người thật. Giá chốt do người của {BRAND.name} báo.</p>
       </div>
 
       <div>
@@ -54,7 +57,9 @@ export default function InstantDispatch() {
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="Ví dụ: Mình bán son handmade, cần 1 trang có nút đặt qua Zalo..."
           className="field resize-none"
+          aria-describedby="idea-data"
         />
+        <p id="idea-data" className="help">{AI_DATA_NOTICE}</p>
         <div className="-mx-4 mt-2 flex snap-x gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Gợi ý nhanh">
           {SAMPLE_PROMPTS.map((p) => (
             <button key={p} type="button" onClick={() => setPrompt(p)} className="chip-neutral min-h-[44px] shrink-0 snap-start px-3 text-left hover:bg-brand-50 hover:text-brand-800">
