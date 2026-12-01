@@ -85,6 +85,34 @@ export const BriefRecommendationSchema = z.object({
 });
 
 /**
+ * HON-67 home: content for the clickable sketch of the customer's own product that the home page draws as soon as the
+ * AI has read their request ("lời bạn kể thành sản phẩm"). The AI writes it from the request and may invent names and
+ * prices; the page says so. It is an illustration for the customer only: it is never part of the order or the spec.
+ * Which screen is drawn follows the pack (shop, booking, chat, ...); `items` means what that screen lists.
+ */
+export const BRIEF_PREVIEW_ACCENTS = ['cobalt', 'teal', 'rose', 'amber', 'violet', 'emerald'] as const;
+export const BRIEF_PREVIEW_ITEMS_MIN = 3;
+export const BRIEF_PREVIEW_ITEMS_MAX = 6;
+export const BriefPreviewSchema = z.object({
+  /** Name of the customer's shop or product, as given in the request or made up by the AI. */
+  brand: z.string().trim().min(1).max(40),
+  /** One short line under the name. */
+  tagline: z.string().trim().min(1).max(90),
+  /**
+   * What the screen lists: products or services with a price in `detail`, chatbot questions with the answer in `detail`,
+   * steps or rows with a short note in `detail`.
+   */
+  items: z
+    .array(z.object({ name: z.string().trim().min(1).max(60), detail: z.string().trim().max(120) }))
+    .min(BRIEF_PREVIEW_ITEMS_MIN)
+    .max(BRIEF_PREVIEW_ITEMS_MAX),
+  /** Label of the main button, e.g. "Đặt qua Zalo". */
+  cta: z.string().trim().min(1).max(30),
+  /** Colour of the sketch, from a fixed list: the model never writes CSS. */
+  accent: z.enum(BRIEF_PREVIEW_ACCENTS),
+});
+
+/**
  * HON-69 R4: what brief-worker is really writing right now, in the order it writes it. Only reported when the LLM
  * endpoint streams; a job without a stage (null) shows the plain elapsed seconds.
  */
@@ -118,6 +146,8 @@ export const BriefJobSchema = z.object({
   /** Absent on jobs made before HON-69 (clients treat missing as none). */
   recommendation: BriefRecommendationSchema.nullish(),
   questions: z.array(BriefQuestionSchema).max(MAX_BRIEF_QUESTIONS).optional(),
+  /** HON-67 home: content of the clickable sketch. Absent on older jobs and when the AI gave none (the web then draws it from the brief). */
+  preview: BriefPreviewSchema.nullish(),
   /** Step the AI is on while PENDING; null/absent = not reported. */
   stage: BriefStageSchema.nullish(),
   error: z.string().nullable(),
@@ -135,4 +165,5 @@ export type BriefJob = z.infer<typeof BriefJobSchema>;
 export type BriefQuestion = z.infer<typeof BriefQuestionSchema>;
 export type BriefAnswer = z.infer<typeof BriefAnswerSchema>;
 export type BriefRecommendation = z.infer<typeof BriefRecommendationSchema>;
+export type BriefPreview = z.infer<typeof BriefPreviewSchema>;
 export type BriefJobStatus = z.infer<typeof BriefJobStatusSchema>;
