@@ -383,7 +383,7 @@ export function framePoints(box: Box, radius: number, step = 3): Float32Array {
  * wrapped at words). `baseline` is how far below the top of a line its baseline sits, measured in the page. The match
  * does not have to be exact: the real text fades as the light appears.
  */
-export function textPoints(text: string, box: Box, font: string, baseline: number, lineHeight: number, step = 2): Float32Array {
+export function textPoints(text: string, box: Box, font: string, baseline: number, lineHeight: number, step = 2, centred = false): Float32Array {
   const ctx = offscreen(box.w, box.h);
   if (!ctx || !text.trim()) return new Float32Array(0);
   ctx.font = font;
@@ -401,6 +401,9 @@ export function textPoints(text: string, box: Box, font: string, baseline: numbe
     }
     lines.push(line);
   }
-  lines.forEach((l, i) => ctx.fillText(l, 0, i * lineHeight + baseline));
+  // centred: the block sits in the middle of the box (an example sentence on show), not where a text box starts.
+  const top = centred ? Math.max(0, (box.h - lines.length * lineHeight) / 2) : 0;
+  if (centred) ctx.textAlign = 'center';
+  lines.forEach((l, i) => ctx.fillText(l, centred ? box.w / 2 : 0, top + i * lineHeight + baseline));
   return inkPoints(ctx, box, step);
 }

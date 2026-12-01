@@ -23,8 +23,9 @@ import QuickAnswers from './QuickAnswers';
 import TodayStrip from './TodayStrip';
 
 const MIN_PROMPT = 10;
-/** How long one example stays on screen while the box is empty. */
-const EXAMPLE_MS = 4200;
+/** Empty box: each example is first the customer's words in light, then the product they turn into. */
+const WORDS_MS = 2300;
+const SHAPE_MS = 3300;
 /** How long the customer's sentence stays on screen as light before it is pulled in. */
 const DISSOLVE_MS = 520;
 const FEATURES_SHOWN = 4;
@@ -52,6 +53,10 @@ export default function HomeStage() {
   const [prompt, setPrompt] = useState('');
   const [focused, setFocused] = useState(false);
   const [example, setExample] = useState(0);
+  /** 0 = the example is on show as words, 1 = as the product. */
+  const [beat, setBeat] = useState<0 | 1>(0);
+  /** Reduced motion: nothing moves by itself, so the example is shown as the product only. Known after mount. */
+  const [calm, setCalm] = useState(false);
   /** The customer paused the rotating examples (WCAG 2.2.2: content that moves by itself can be stopped). */
   const [paused, setPaused] = useState(false);
   const [phase, setPhase] = useState<Phase>('compose');
@@ -85,11 +90,21 @@ export default function HomeStage() {
   // Empty box: the page shows what it does with one example after another. Stops as soon as the customer is in the box.
   const idleShow = phase === 'compose' && !text;
   const rotating = idleShow && !focused && !paused;
+  useEffect(() => setCalm(reducedMotion()), []);
   useEffect(() => {
-    if (!rotating || reducedMotion()) return;
-    const id = setInterval(() => setExample((n) => (n + 1) % MENU.length), EXAMPLE_MS);
-    return () => clearInterval(id);
-  }, [rotating]);
+    if (!rotating || calm) return;
+    const id = setTimeout(
+      () => {
+        if (beat === 0) return setBeat(1);
+        setBeat(0);
+        setExample((n) => (n + 1) % MENU.length);
+      },
+      beat === 0 ? WORDS_MS : SHAPE_MS,
+    );
+    return () => clearTimeout(id);
+  }, [rotating, calm, beat, example]);
+  /** The light is spelling the example sentence right now. */
+  const showWords = rotating && !calm && beat === 0;
 
   // Real seconds since the AI started; no made-up progress.
   useEffect(() => {
@@ -205,13 +220,19 @@ export default function HomeStage() {
       if (analyzing) {
         f.release();
         f.setMode('vortex', { x: a.x + a.w / 2, y: a.y + a.h / 2 }, Math.min(a.w, a.h) * 0.4);
+      } else if (showWords) {
+        // The example as a sentence of light, in the display face of the page, centred where the product will form.
+        const size = a.w < 420 ? 21 : 30;
+        const w = Math.min(a.w - 24, 470);
+        f.setMode('drift');
+        f.form(textPoints(`“${MENU[example].sampleQuestion}”`, { x: a.x + (a.w - w) / 2, y: a.y, w, h: a.h }, `800 ${size}px "Plus Jakarta Sans", sans-serif`, size * 1.02, size * 1.4, 2, true), 0.85);
       } else {
         f.setMode('drift');
         f.form(packPoints(shownCode, { x: a.x + 8, y: a.y + 8, w: a.w - 16, h: a.h - 16 }), 0.72);
       }
     }
     if (reducedMotion()) still.current();
-  }, [analyzing, ready, dissolving, shownCode, layout]);
+  }, [analyzing, ready, dissolving, shownCode, showWords, example, layout]);
 
   /** The customer's sentence turns into light exactly where it stands. */
   const dissolve = () => {
