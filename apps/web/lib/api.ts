@@ -1,5 +1,5 @@
 import { onRealtimeHint, type AIBrief } from '@grabcode/contracts';
-import type { BriefAnswer, BriefJob, BriefQuestion, BriefRecommendation, BriefStage, ChatList, ChatMessage, OrderCreate, OrderDto, OrderList, OrderRepo, OrderStatus, PaymentInstructions, RealtimeHint, RefundAccount, RefundAccountResponse } from '@grabcode/contracts/schemas';
+import type { BriefAnswer, BriefJob, BriefPreview, BriefQuestion, BriefRecommendation, BriefStage, ChatList, ChatMessage, OrderCreate, OrderDto, OrderList, OrderRepo, OrderStatus, PaymentInstructions, RealtimeHint, RefundAccount, RefundAccountResponse } from '@grabcode/contracts/schemas';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 const POLL_MS = 1500;
@@ -22,6 +22,8 @@ export interface BriefOutcome {
   brief: AIBrief;
   recommendation: BriefRecommendation | null;
   questions: BriefQuestion[];
+  /** Content of the clickable sketch on the home page (HON-67); null on a server that does not write one yet. */
+  preview: BriefPreview | null;
 }
 
 /**
@@ -59,7 +61,7 @@ export async function requestBrief(
     signal.removeEventListener('abort', cancel);
   }
   if (job.status !== 'READY' || !job.brief) throw new Error(job.error ?? 'brief failed');
-  return { brief: job.brief, recommendation: job.recommendation ?? null, questions: job.questions ?? [] };
+  return { brief: job.brief, recommendation: job.recommendation ?? null, questions: job.questions ?? [], preview: job.preview ?? null };
 }
 
 // ---- Orders (S1). All need the gc_session cookie; only used when API_URL is set. ----

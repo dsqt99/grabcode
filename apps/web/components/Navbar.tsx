@@ -24,6 +24,8 @@ export default function Navbar() {
   const pathname = usePathname();
   // Signed in (or mock mode): "Đơn của tôi" is how a customer finds an order again (P0-6).
   const links = status === 'anon' ? PUBLIC_LINKS : [{ href: '/orders', label: 'Đơn của tôi' }, ...PUBLIC_LINKS];
+  /** The home page is a night stage (HON-67): the same header, in its colours (app/globals.css `.nav-night`). */
+  const night = pathname === '/';
 
   // The mobile menu closes on navigation and on Esc (redesign-web-home §0).
   useEffect(() => setOpen(false), [pathname]);
@@ -38,17 +40,18 @@ export default function Navbar() {
     <>
       {/* Home only and not sticky: keeps the mobile header at 56px everywhere else (UX P1-14). */}
       {pathname === '/' && (
-        <div className="bg-ink px-4 py-2 text-center text-sm font-medium text-white">
+        // <aside>: a landmark of its own, so this line is not page content outside every landmark (axe "region").
+        <aside aria-label="Cách giữ tiền" className="bg-ink px-4 py-2 text-center text-sm font-medium text-white">
           <span className="material-symbols-outlined mr-1 text-[18px]! text-brand-300" aria-hidden>shield_lock</span>
           Tiền giữ tại {BRAND.name}, chỉ trả cho freelancer khi bạn duyệt từng mốc
           <span className="hidden md:inline"> · Thanh toán bằng chuyển khoản / VietQR</span>
-        </div>
+        </aside>
       )}
-      <header className="sticky top-0 z-40">
+      <header className={`sticky top-0 z-40 ${night ? 'nav-night' : ''}`}>
         <nav aria-label="Điều hướng chính" className="border-b border-stone-200 bg-white/90 backdrop-blur-sm">
           <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 md:h-16 md:px-8">
             <Link href="/" className="flex min-h-[44px] shrink-0 items-center" aria-label={`${BRAND.name} – Trang chủ`}>
-              <Logo />
+              <Logo tone={night ? 'dark' : 'light'} />
             </Link>
 
             <ul className="hidden items-center gap-1 lg:flex">

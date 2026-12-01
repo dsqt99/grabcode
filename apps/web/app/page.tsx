@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import ComparisonTable from '../components/ComparisonTable';
-import HomeWorkspace from '../components/home/HomeWorkspace';
+import HomeStage from '../components/home/HomeStage';
 import Navbar from '../components/Navbar';
 import TemplateShowcase from '../components/TemplateShowcase';
 import { BRAND } from '@grabcode/contracts';
@@ -25,10 +25,12 @@ export default function Page() {
     <>
       <Navbar />
       <main>
-        {/* HON-67: the home page is where the product runs; the old hero, promise cards and "how it works" strip live inside it. */}
-        <HomeWorkspace />
+        {/* HON-67: the home page turns what the customer says into their product; what used to be the hero, the promise
+            cards and the "how it works" strip lives inside it. Everything below keeps its content on the night background. */}
+        <HomeStage />
 
-        <section id="money" aria-labelledby="money-title" className="scroll-mt-20 border-b border-stone-200 bg-white">
+        <div className="night">
+        <section id="money" aria-labelledby="money-title" className="scroll-mt-20 border-y border-stone-200">
           <div className="mx-auto max-w-7xl px-4 py-12 md:px-8 md:py-16">
             <h2 id="money-title" className="font-display text-2xl font-extrabold text-stone-900 md:text-3xl">Tiền của bạn đi đâu?</h2>
             <ol className="mt-6 grid gap-0 md:grid-cols-4 md:gap-6">
@@ -67,6 +69,7 @@ export default function Page() {
 
         <TemplateShowcase />
         <ComparisonTable />
+        </div>
       </main>
     </>
   );

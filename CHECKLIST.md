@@ -296,3 +296,17 @@ Founder yêu cầu trang chủ "vô cùng tương lai, định nghĩa lại webs
 - [ ] Chưa có số đo: web chưa gắn công cụ đo, nên chưa biết trang chủ mới làm tỉ lệ đặt đơn tăng hay giảm so với bản cũ
 - [ ] AI ở trang chủ ai cũng gọi được (chưa đăng nhập): đang dựa vào hạn mức sẵn có 20 lần/giờ mỗi IP. Cần theo dõi chi phí LLM khi có lượng truy cập thật
 - [ ] Nhập bằng giọng nói và ảnh (R14) chưa làm: cần Legal rà luồng dữ liệu trước
+
+## Lời khách kể thành sản phẩm (HON-67, góp ý của founder tối 1/12/2026) — branch `feat/hon-67-words-become-product`
+
+Founder xem bản "trang chủ là chỗ sản phẩm chạy" và nhận xét vẫn tầm thường. Làm lại từ ý tưởng: trang chủ là một khoảng không bằng hạt sáng, lời khách gõ biến thành sản phẩm của chính họ.
+
+- [x] Contract `BriefPreviewSchema` + `BriefJob.preview` (PR #65)
+- [x] Trường hạt sáng bằng canvas 2D, không thêm thư viện (`lib/particleField.ts`): trôi tự do, tụ thành hình loại demo đang được tả (đoán theo từ khoá), xoáy khi AI chạy, kết quanh bản phác. Dừng khi khuất màn hình hoặc tab ẩn; chế độ giảm chuyển động chỉ vẽ một hình tĩnh
+- [x] Nhấn Enter: câu khách gõ hiện thành hạt sáng đúng chỗ nó đứng rồi bị cuốn vào (`textPoints`)
+- [x] Bản phác bấm được của chính sản phẩm khách tả, 6 kiểu màn hình (`components/home/LiveSketch.tsx`, `lib/sketchData.ts`): trang bán hàng, shop có giỏ, đặt lịch, chat, đồng bộ bảng, luồng app. Mọi thao tác chỉ đổi trạng thái trong trình duyệt, không gửi đi đâu; chú thích ghi rõ là bản phác AI dựng, chưa phải bản demo freelancer sẽ làm
+- [x] Khi máy chủ chưa trả `preview`, bản phác dựng từ các dòng đặc tả AI vừa soạn và chú thích nói đúng như vậy
+- [x] Thanh điều hướng ở trang chủ, các khối bên dưới và chân trang dùng cùng nền tối (`.nav-night`, `.night` trong `app/globals.css`); các trang khác giữ nguyên
+- [x] brief-worker soạn `preview`, core-api lưu và trả về: HON-74 (PR #66)
+- [x] Ô còn trống: hạt sáng viết ra câu ví dụ rồi biến thành hình sản phẩm, lần lượt 8 ví dụ; có nút dừng, tắt hẳn khi giảm chuyển động
+- [ ] Chưa kiểm trên điện thoại thật và máy Android yếu: 1.500 hạt trên điện thoại, 3.800 trên máy tính, chưa có số đo khung hình thật

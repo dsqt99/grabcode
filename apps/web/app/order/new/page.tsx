@@ -13,7 +13,7 @@ import EscrowCheckout from '../../../components/EscrowCheckout';
 import Navbar from '../../../components/Navbar';
 import SupportContact from '../../../components/SupportContact';
 import { AI_DATA_NOTICE } from '../../../lib/aiNotice';
-import { createOrder, ordersApiEnabled, requestBrief } from '../../../lib/api';
+import { createOrder, ordersApiEnabled, requestBrief, type BriefOutcome } from '../../../lib/api';
 import { useAuth } from '@grabcode/auth-ui';
 import { genBrief } from '../../../lib/brief';
 import { clearDraft, loadDraft, saveDraft, type BriefVersion } from '../../../lib/orderDraft';
@@ -147,7 +147,7 @@ function NewOrder() {
       if (!c.signal.aborted) setStage((p) => laterStage(p, s));
     })
       // No API configured (local demo): simulated 2s analysis with the template brief, no proposal, no questions.
-      .then((o) => o ?? new Promise<{ brief: AIBrief; recommendation: null; questions: never[] }>((r) => setTimeout(() => r({ brief: genBrief(asked, sampleItem, templateId, framework), recommendation: null, questions: [] }), 2000)))
+      .then((o) => o ?? new Promise<BriefOutcome>((r) => setTimeout(() => r({ brief: genBrief(asked, sampleItem, templateId, framework), recommendation: null, questions: [], preview: null }), 2000)))
       .then(
         (o) => {
           if (c.signal.aborted) return;
