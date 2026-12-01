@@ -43,6 +43,33 @@ const DEFAULT_MILESTONES = [
   { title: 'Hoàn thiện UI & Deploy sandbox', description: 'Polish giao diện, deploy link nghiệm thu.' },
 ];
 
+/** Same cap as the customer's editor on the web (apps/web/lib/briefEdit.ts LIST_MAX). */
+export const SPEC_LIST_MAX = 12;
+const MARKER = /^\s*(?:[-*•–]|\d{1,2}[.)])\s+/;
+const SUB_BULLET = /^\s*[-*•–]\s+/;
+
+/**
+ * One spec list as the customer should read it. The real model sometimes writes an outline instead of the 3-7 plain
+ * items it is asked for ("1. Trang chủ:" followed by "- ..." lines: 25 "features" for one booking demo, seen on staging).
+ * Sub-bullets are folded into the heading they belong to, list markers are removed, and the list is cut at
+ * SPEC_LIST_MAX by code, whatever the model sent.
+ */
+export function tidyList(items: string[]): string[] {
+  const out: { text: string; subs: string[] | null }[] = [];
+  for (const raw of items) {
+    if (typeof raw !== 'string') continue;
+    const text = raw.replace(MARKER, '').replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const parent = out.at(-1);
+    if (SUB_BULLET.test(raw) && parent?.subs) parent.subs.push(text.replace(/[.;]$/, ''));
+    else out.push({ text, subs: text.endsWith(':') ? [] : null });
+  }
+  return out
+    .map((x) => (x.subs?.length ? `${x.text} ${x.subs.join('; ')}.` : x.text.replace(/:$/, '')))
+    .filter(Boolean)
+    .slice(0, SPEC_LIST_MAX);
+}
+
 export function assembleBrief(draft: BriefDraft, req: BriefRequestedEvent['data']): AIBrief {
   // Payout split is fixed at 20/50/30, so always exactly 3 milestones regardless of model output.
   const milestones = WEIGHTS.map((weightPercent, i) => ({
@@ -56,10 +83,10 @@ export function assembleBrief(draft: BriefDraft, req: BriefRequestedEvent['data'
   const spec = {
     title: `Đặc tả kỹ thuật: ${title}`,
     scopeSummary: draft.scopeSummary,
-    features: draft.features,
-    inScope: draft.inScope,
-    outOfScope: draft.outOfScope,
-    acceptanceCriteria: draft.acceptanceCriteria.map((text, i) => ({ id: `ac-${i + 1}`, text, passed: false })),
+    features: tidyList(draft.features),
+    inScope: tidyList(draft.inScope),
+    outOfScope: tidyList(draft.outOfScope),
+    acceptanceCriteria: tidyList(draft.acceptanceCriteria).map((text, i) => ({ id: `ac-${i + 1}`, text, passed: false })),
     milestones,
   };
   // HON-73: the customer's request and the spec lists go into the marked "dữ liệu của khách" region of the guide.
@@ -80,7 +107,9 @@ export function sanitizeExtras(
   answered: boolean,
 ): { recommendation: BriefRecommendation | null; questions: BriefQuestion[] } {
   const code = clean(draft.recommendedItem, 60);
-  const rec = BriefRecommendationSchema.safeParse({ itemCode: menuItemOf(code)?.code, reason: clean(draft.recommendReason, 300) });
+  // The customer reads this sentence: an internal code the model copied ("gói DEMO_LANDING") becomes the pack's name.
+  const reason = clean(draft.recommendReason, 300).replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g, (c) => menuItemOf(c)?.name ?? c);
+  const rec = BriefRecommendationSchema.safeParse({ itemCode: menuItemOf(code)?.code, reason: reason.slice(0, 300).trim() });
   const questions: BriefQuestion[] = [];
   if (!answered) {
     for (const q of draft.questions ?? []) {

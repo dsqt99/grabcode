@@ -42,3 +42,19 @@ test('HON-73: a brief that finishes normally sends no cancel, and a cancelled jo
   c.abort(); // after the run ended: nothing more is sent
   assert.equal(calls.some((u) => u.endsWith('/cancel')), false);
 });
+
+test('HON-67: "Dừng" before the job id is known still cancels the job once it has been created', async () => {
+  const calls: { url: string; method: string; aborted: boolean }[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    await new Promise((r) => setTimeout(r, 30)); // the create request is still on its way when "Dừng" is pressed
+    calls.push({ url, method: init?.method ?? 'GET', aborted: !!init?.signal?.aborted });
+    return new Response(JSON.stringify(job(url.endsWith('/cancel') ? 'CANCELLED' : 'PENDING')), { status: 200 });
+  }) as typeof fetch;
+  const c = new AbortController();
+  const run = requestBrief({ prompt: 'Spa cần đặt lịch', templateId: null, framework: 'Next.js' }, c.signal);
+  await new Promise((r) => setTimeout(r, 5));
+  c.abort();
+  await assert.rejects(run);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual(calls.map((x) => `${x.method} ${x.url.replace('http://api.test', '')}`), ['POST /v1/briefs', `POST /v1/briefs/${JOB}/cancel`]);
+});
