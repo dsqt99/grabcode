@@ -16,8 +16,10 @@ import {
 } from '@grabcode/contracts/schemas';
 import { generate, isRetryable, type LlmConfig } from './llm';
 
-const BASE_URL = (process.env.LLM_BASE_URL ?? 'https://vllm.anm05.com/v1').replace(/\/$/, '');
-const MODEL = process.env.LLM_MODEL ?? 'qwen-3.6-35b-a3b';
+// `||`, not `??`: the env files ship `LLM_BASE_URL=` and `LLM_MODEL=` empty, and an empty base URL made every job fail
+// with "Failed to parse URL from /chat/completions" (seen on staging, HON-67).
+const BASE_URL = (process.env.LLM_BASE_URL || 'https://vllm.anm05.com/v1').replace(/\/$/, '');
+const MODEL = process.env.LLM_MODEL || 'qwen-3.6-35b-a3b';
 const API_KEY = process.env.LLM_API_KEY ?? '';
 /** HON-69 R4: ask the endpoint to stream so real steps can be reported. LLM_STREAM=0 keeps the old single call. */
 const CFG: LlmConfig = { baseUrl: BASE_URL, model: MODEL, apiKey: API_KEY, stream: process.env.LLM_STREAM !== '0', timeoutMs: 150_000 }; // below ack_wait: no redelivery mid-call
