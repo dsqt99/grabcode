@@ -289,14 +289,6 @@
 .home-night .home-line textarea:focus-visible, .home-night :is(h2, p)[tabindex='-1']:focus-visible { outline: none; box-shadow: none; }
 /* The customer paused motion: the glows and the running line stand still (the light field stops in HomeStage). */
 .home-night[data-still] :is(.home-glow, .home-line)::after, .home-night[data-still] .home-glow { animation-play-state: paused; }
-/* The brand's cover picture (anh-bia.jpg): on a wide screen it fills the right half, behind the light; on a phone it
-   stays in the top part, behind the picture of the product, so the headline and the box stay easy to read. The veil blends its edges into the page. */
-.home-cover { position: absolute; left: 0; top: 0; width: 100%; height: 58svh; object-fit: cover; object-position: 50% 50%; opacity: 0.4; -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
-.home-cover-veil { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 20% at 50% 30%, rgba(7, 11, 67, 0.6), rgba(7, 11, 67, 0) 100%), linear-gradient(180deg, rgba(7, 11, 67, 0.3), rgba(7, 11, 67, 0) 30%); }
-@media (min-width: 1024px) {
-  .home-cover-veil { background: radial-gradient(ellipse 30% 36% at 75% 54%, rgba(7, 11, 67, 0.72), rgba(7, 11, 67, 0) 100%), linear-gradient(180deg, rgba(7, 11, 67, 0.35), rgba(7, 11, 67, 0) 30%, rgba(7, 11, 67, 0) 62%, #070b43 100%); }
-  .home-cover { left: auto; right: 0; width: 64%; height: 100%; opacity: 0.62; -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
-}
 /* A row that scrolls sideways by swipe, Tab or trackpad, without the bar under it. */
 .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }

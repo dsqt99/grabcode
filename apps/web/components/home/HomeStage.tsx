@@ -38,7 +38,7 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 
 /**
  * The home page shows what the product does: it joins a customer and the freelancers who build for them (HON-67).
- *  - The page is a field of light over the brand's cover picture. Until the customer types, the light spells an
+ *  - The page is a field of light. Until the customer types, the light spells an
  *    example request and then gathers into the picture of the product: a customer, the AI, freelancers.
  *  - On Enter their own sentence becomes light and is pulled in while the real AI writes the spec (real steps).
  *  - The light settles around where the order goes next, beside the spec and the order button. The card says no
@@ -358,10 +358,8 @@ export default function HomeStage() {
 
   return (
     <section ref={stageEl} id="dispatch" aria-labelledby="home-title" data-still={quiet ? '' : undefined} className="home-night relative isolate scroll-mt-16 overflow-clip text-white">
-      {/* Decoration only: the brand's cover picture, a slow glow, a faint grid, and the field of light on top of them. */}
+      {/* Decoration only: a slow glow, a faint grid, and the field of light on top of them. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <img src="/brand/anh-bia-720.jpg" srcSet="/brand/anh-bia-720.jpg 720w, /brand/anh-bia.jpg 1248w" sizes="100vw" alt="" decoding="async" className="home-cover" />
-        <div className="home-cover-veil" />
         <div className="home-glow home-glow-a" />
         <div className="home-glow home-glow-b" />
         <div className="home-grid absolute inset-0" />
