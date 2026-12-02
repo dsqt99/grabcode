@@ -325,3 +325,4 @@ Founder khen trang chủ hạt sáng nhưng phần bản phác "demo" không h�
 - [ ] Phần `preview` do brief-worker soạn (HON-74) không còn được web dùng; bỏ ở lần dọn tiếp theo nếu founder không dùng lại
 
 - [x] Hàng câu mẫu ở trang chủ không còn thanh cuộn ngang (founder góp ý 2/12/2026): máy tính xếp 2 x 2 bốn câu đầu; điện thoại và máy tính bảng vuốt ngang, ẩn thanh (`.no-scrollbar`)
+- [x] Bỏ ảnh bìa khỏi nền trang chủ (founder 2/12/2026: "lỗi quá"): nền chỉ còn navy `#070b43`, ánh sáng và lưới; hạt sáng vẫn dùng màu cyan/mint lấy từ ảnh. Xoá `apps/web/public/brand/`; bản gốc vẫn ở `assets/brand/anh-bia.jpg`
