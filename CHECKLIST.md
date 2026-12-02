@@ -310,3 +310,17 @@ Founder xem bản "trang chủ là chỗ sản phẩm chạy" và nhận xét v�
 - [x] brief-worker soạn `preview`, core-api lưu và trả về: HON-74 (PR #66)
 - [x] Ô còn trống: hạt sáng viết ra câu ví dụ rồi biến thành hình sản phẩm, lần lượt 8 ví dụ; có nút dừng, tắt hẳn khi giảm chuyển động
 - [ ] Chưa kiểm trên điện thoại thật và máy Android yếu: 1.500 hạt trên điện thoại, 3.800 trên máy tính, chưa có số đo khung hình thật
+
+## Trang chủ nối khách với freelancer, logo và ảnh bìa mới (HON-67, góp ý của founder 2/12/2026) — branch `feat/hon-67-noi-khach-freelancer`
+
+Founder khen trang chủ hạt sáng nhưng phần bản phác "demo" không hợp: sản phẩm là nối khách hàng với freelancer, không hướng tới demo. Founder gửi logo và ảnh bìa mới để dùng cho thiết kế.
+
+- [x] Bỏ điện thoại bản phác bấm được (`LiveSketch`, `sketchData`, hình điện thoại trong `particleField`). Hạt sáng giờ tụ thành hình khách, AI ("AI" trong khung như logo) và ba freelancer, nối bằng các đường (`linkPoints`)
+- [x] Khi AI soạn xong, cạnh đặc tả là thẻ "Đơn của bạn sẽ đi thế này" (`components/home/OrderRoute.tsx`): Bạn, Ai Code AI, Freelancer và bốn bước giống mục "Tiền của bạn đi đâu?". Ghi rõ là hình minh hoạ, chưa có freelancer nào được chọn. Không có tên, điểm hay số liệu freelancer tự đặt
+- [x] Ảnh bìa `anh-bia.jpg` làm nền trang chủ (`apps/web/public/brand/`, bản gốc ở `assets/brand/`); màu nền lấy từ ảnh (navy `#070b43`), hạt sáng dùng màu cyan và mint của ảnh. Máy tính: nửa phải; điện thoại: phần trên, mờ hơn để chữ dễ đọc
+- [x] Logo mới thay ở web, app freelancer, admin, favicon, apple-icon và icon PWA (`BRAND_MARK_SRC` nhúng ở `packages/contracts/src/brandMark.ts`, một nguồn cho cả ba app). Tệp gốc `assets/brand/logo-aicodeai-160.png`
+- [x] Câu chữ trang chủ nói về kết nối: tiêu đề "Kể điều bạn cần. Freelancer bắt tay làm.", `BRAND.tagline` mới (vẫn là TẠM, founder chưa chốt), nút "Đặt đơn", mô tả trang, chân trang
+- [ ] Logo gốc chỉ 160 x 160 px: icon 512 px của app freelancer là bản phóng to, hơi mờ. Cần bản vector hoặc từ 512 px
+- [ ] Còn chữ "POC/demo" ở Điều khoản, Hồ sơ, màn chọn vai trò đăng nhập, tên gói ("Demo shop mini"...), app freelancer và bảng so sánh. Đó là phạm vi nghiệp vụ (đơn dưới 3 triệu), cần founder chốt cách gọi rồi mới đổi đồng loạt
+- [ ] Phần `preview` do brief-worker soạn (HON-74) không còn được web dùng; bỏ ở lần dọn tiếp theo nếu founder không dùng lại
+

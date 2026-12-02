@@ -15,7 +15,7 @@ import { BRAND } from '@grabcode/contracts';
 
 export const metadata: Metadata = {
   title: `${BRAND.name} — ${BRAND.tagline}`,
-  description: 'Chợ nối khách với freelancer cho POC/demo ngắn dưới 3 triệu đồng: AI soạn đặc tả, tiền giữ ký quỹ, xem demo rồi mới chốt.',
+  description: 'Chợ nối khách hàng với freelancer: AI làm rõ yêu cầu và soạn đặc tả, tiền giữ ký quỹ, khách duyệt từng mốc mới trả cho freelancer.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

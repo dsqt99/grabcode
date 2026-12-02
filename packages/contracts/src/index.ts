@@ -1,4 +1,5 @@
 export * from './brand';
+export * from './brandMark';
 // Export all Types
 export * from './types/order';
 export * from './types/brief';

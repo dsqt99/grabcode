@@ -12,13 +12,12 @@ import { laterStage, stepStates } from '../../lib/briefStages';
 import { useCurrency } from '../../lib/currency';
 import { saveHandoff } from '../../lib/homeHandoff';
 import { clearDraft } from '../../lib/orderDraft';
-import { ParticleField, framePoints, packPoints, textPoints, type Box } from '../../lib/particleField';
-import { FRAMEWORKS, MENU, daysLabel, menuItemOf, type MenuItemCode } from '../../lib/pricing';
-import { sketchData } from '../../lib/sketchData';
-import { resolveItem, suggestItem } from '../../lib/suggestItem';
+import { ParticleField, framePoints, linkPoints, textPoints, type Box } from '../../lib/particleField';
+import { FRAMEWORKS, MENU, daysLabel, menuItemOf } from '../../lib/pricing';
+import { resolveItem } from '../../lib/suggestItem';
 import { hasSupport } from '../../lib/support';
 import SupportContact from '../SupportContact';
-import LiveSketch from './LiveSketch';
+import OrderRoute from './OrderRoute';
 import QuickAnswers from './QuickAnswers';
 import TodayStrip from './TodayStrip';
 
@@ -38,12 +37,12 @@ const projectName = (title: string) => title.replace(/^Đặc tả kỹ thuật:
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * The home page turns what the customer says into their product (HON-67).
- *  - The page is a field of light. While they type, the light gathers into the outline of the kind of demo they
- *    describe (a keyword guess made in the browser; nothing is sent).
+ * The home page shows what the product does: it joins a customer and the freelancers who build for them (HON-67).
+ *  - The page is a field of light over the brand's cover picture. Until the customer types, the light spells an
+ *    example request and then gathers into the picture of the product: a customer, the AI, freelancers.
  *  - On Enter their own sentence becomes light and is pulled in while the real AI writes the spec (real steps).
- *  - The light settles into a phone that holds a sketch of THEIR product they can tap, next to the spec and the order
- *    button. The sketch is labelled as an AI sketch: it is not the demo a freelancer will build.
+ *  - The light settles around where the order goes next, beside the spec and the order button. The card says no
+ *    freelancer has been chosen: nothing is promised that the product does not do.
  * The canvas is decoration: every state is also in the page as text, and reduced motion gets still pictures.
  */
 export default function HomeStage() {
@@ -139,19 +138,14 @@ export default function HomeStage() {
     if (analyzing && !dissolving && document.activeElement === document.body) workingTitle.current?.focus({ preventScroll: true });
   }, [analyzing, dissolving]);
 
-  /** Pack by keywords of what is in the box right now (no AI). */
-  const guess = useMemo(() => suggestItem(text), [text]);
   /** Pack for the spec on screen: the AI's proposal with its reason, the keyword guess otherwise. */
   const picked = useMemo(
     () => (result ? resolveItem({ chosen: false, current: null, recommendation: result.recommendation, prompt: result.prompt }) : null),
     [result],
   );
-  const sketch = useMemo(() => (result ? sketchData({ preview: result.preview, brief: result.brief, itemCode: picked?.itemCode ?? null }) : null), [result, picked]);
   const openQuestions = useMemo(() => (result ? usableQuestions(result.questions).length : 0), [result]);
 
-  /** The outline the light draws while composing: the guess for what is typed, or the example on show. */
-  const shownCode: MenuItemCode | null = text ? guess : MENU[example].code;
-  const shownItem = menuItemOf(ready ? (picked?.itemCode ?? null) : shownCode);
+  const pickedItem = menuItemOf(picked?.itemCode ?? null);
   const steps = stepStates(stage);
   const doing = steps?.find((s) => s.state === 'doing');
 
@@ -243,7 +237,7 @@ export default function HomeStage() {
     const area = formEl.current;
     if (ready && deviceEl.current) {
       f.setMode('drift');
-      f.form(framePoints(boxOf(deviceEl.current), 34), 0.42);
+      f.form(framePoints(boxOf(deviceEl.current), 28), 0.42);
     } else if (area) {
       const a = boxOf(area);
       if (analyzing) {
@@ -257,11 +251,11 @@ export default function HomeStage() {
         f.form(textPoints(`“${MENU[example].sampleQuestion}”`, { x: a.x + (a.w - w) / 2, y: a.y, w, h: a.h }, `800 ${size}px "Plus Jakarta Sans", sans-serif`, size * 1.02, size * 1.4, { centred: true }), 0.85);
       } else {
         f.setMode('drift');
-        f.form(packPoints(shownCode, { x: a.x + 8, y: a.y + 8, w: a.w - 16, h: a.h - 16 }), 0.72);
+        f.form(linkPoints({ x: a.x + 8, y: a.y + 8, w: a.w - 16, h: a.h - 16 }), 0.72);
       }
     }
     if (quiet) still.current();
-  }, [analyzing, ready, dissolving, shownCode, showWords, example, layout, quiet]);
+  }, [analyzing, ready, dissolving, showWords, example, layout, quiet]);
 
   /** The customer's sentence turns into light exactly where it stands. false = it could not be drawn. */
   const placeSentence = () => {
@@ -329,7 +323,7 @@ export default function HomeStage() {
         setResult({ ...o, prompt: asked, seconds: Math.max(1, Math.round((Date.now() - t0) / 1000)) });
         setPhase('ready');
         // The heading takes the focus and is read out: the status line must not repeat the title.
-        setAnnounce('AI đã soạn xong đặc tả và dựng bản phác.');
+        setAnnounce('AI đã soạn xong đặc tả.');
       },
       (err) => {
         if (c.signal.aborted) return; // stopped by the customer
@@ -364,8 +358,10 @@ export default function HomeStage() {
 
   return (
     <section ref={stageEl} id="dispatch" aria-labelledby="home-title" data-still={quiet ? '' : undefined} className="home-night relative isolate scroll-mt-16 overflow-clip text-white">
-      {/* Decoration only: slow glow, a faint grid, and the field of light on top of them. */}
+      {/* Decoration only: the brand's cover picture, a slow glow, a faint grid, and the field of light on top of them. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <img src="/brand/anh-bia-720.jpg" srcSet="/brand/anh-bia-720.jpg 720w, /brand/anh-bia.jpg 1248w" sizes="100vw" alt="" decoding="async" className="home-cover" />
+        <div className="home-cover-veil" />
         <div className="home-glow home-glow-a" />
         <div className="home-glow home-glow-b" />
         <div className="home-grid absolute inset-0" />
@@ -384,26 +380,14 @@ export default function HomeStage() {
         <p className="sr-only" role="status">{analyzing ? (doing ? `Bước hiện tại: ${doing.label}` : 'AI đang soạn đặc tả.') : announce}</p>
 
         <div className="grid flex-1 items-center gap-5 lg:grid-cols-2 lg:gap-14">
-          {/* Where the light takes shape; on a phone it sits above the box, so the keyboard never hides it. */}
-          <div className="order-1 flex min-w-0 flex-col items-center lg:order-2">
-            {ready && sketch ? (
-              <>
-                {/* The light is placed around this box; the phone inside it is still scaling in, so it has its own element. */}
-                <div ref={deviceEl}>
-                  <div className="home-materialize">
-                    <LiveSketch data={sketch} />
-                  </div>
-                </div>
-                <p className="mt-4 max-w-sm text-center text-sm text-stone-300">
-                  <span className="mb-1.5 inline-flex min-h-[28px] items-center gap-1 rounded-full bg-brand-400/20 px-2.5 font-display text-xs font-semibold text-brand-100">
-                    <span className="material-symbols-outlined text-[16px]!" aria-hidden>smart_toy</span>
-                    {sketch.fromAi ? `Bản phác do AI dựng trong ${result!.seconds} giây` : 'Bản phác dựng từ đặc tả AI vừa soạn'}
-                  </span>
-                  <span className="block">
-                    Bấm thử như dùng thật. {sketch.fromAi ? 'Tên, giá và nội dung do AI tự đặt để minh hoạ' : 'Nội dung lấy từ các dòng đặc tả AI vừa soạn'}; đây chưa phải bản demo freelancer sẽ làm, và không có gì được gửi đi khi bạn bấm.
-                  </span>
-                </p>
-              </>
+          {/* Where the light takes shape. While composing it sits above the box on a phone, so the keyboard never hides it;
+              once the spec is there it goes below it, so the spec and the order button come first. */}
+          <div className={`flex min-w-0 flex-col items-center lg:order-2 ${ready ? 'order-2' : 'order-1'}`}>
+            {ready && result ? (
+              // The light is placed around this box; the card inside it is still fading in, so it has its own element.
+              <div ref={deviceEl} className="w-full max-w-md">
+                <OrderRoute title={projectName(result.brief.title)} />
+              </div>
             ) : (
               <div ref={formEl} className="relative h-[32svh] min-h-[210px] w-full lg:h-[560px]">
                 {analyzing && !dissolving && (
@@ -422,37 +406,28 @@ export default function HomeStage() {
             {showBox && (
               <div className="mt-2 max-w-sm text-center">
                 <p className="text-sm text-stone-300">
-                  <span className="font-display text-xs font-semibold uppercase tracking-wide text-brand-200">{!text ? 'Ví dụ' : shownItem ? 'Có vẻ bạn cần' : 'Chưa khớp từ khoá nào'}</span>
-                  {shownItem && (
-                    <>
-                      {' '}
-                      <strong className="font-display text-white">{shownItem.name}</strong> · từ <span className="tabular-nums text-brand-200">{money(shownItem.fromPriceVnd)}</span> · {daysLabel(shownItem.days)}
-                    </>
-                  )}
+                  <span className="font-display text-xs font-semibold uppercase tracking-wide text-brand-200">{!text ? 'Ví dụ' : 'Cách hoạt động'}</span>{' '}
+                  {!text ? `“${MENU[example].sampleQuestion}”` : `Bạn kể điều cần làm, AI làm rõ, freelancer nhận đơn.`}
                 </p>
                 <p className="mt-1 text-xs text-stone-400">
-                  {!text
-                    ? `Câu mẫu: "${MENU[example].sampleQuestion}"`
-                    : shownItem
-                      ? 'Hình trên là đoán theo từ khoá bạn gõ, chưa phải AI.'
-                      : 'AI sẽ đọc kỹ khi bạn nhấn Enter.'}
+                  {!text ? 'Hình trên minh hoạ cách đơn đi từ bạn tới freelancer, qua AI.' : 'Hình trên là minh hoạ, chưa có freelancer nào được chọn.'}
                 </p>
               </div>
             )}
           </div>
 
-          <div className="order-2 min-w-0 lg:order-1">
+          <div className={`min-w-0 lg:order-1 ${ready ? 'order-1' : 'order-2'}`}>
             {/* One h1 in every state; while the AI works or the result is shown, the visible heading is an h2. */}
-            {!showBox && <h1 id="home-title" className="sr-only">Kể điều bạn cần. Xem nó thành hình.</h1>}
+            {!showBox && <h1 id="home-title" className="sr-only">Kể điều bạn cần. Freelancer bắt tay làm.</h1>}
             {showBox ? (
               <>
                 <p className="hidden min-h-[28px] items-center gap-1.5 rounded-full bg-white/10 px-3 font-display text-xs font-semibold text-brand-100 ring-1 ring-inset ring-white/15 lg:inline-flex">
-                  <span className="material-symbols-outlined text-[16px]!" aria-hidden>storefront</span>
-                  Chợ POC demo ngắn · dưới 3 triệu đồng
+                  <span className="material-symbols-outlined text-[16px]!" aria-hidden>handshake</span>
+                  Nối khách hàng với freelancer
                 </p>
                 <h1 id="home-title" className={`text-balance font-display text-[30px] font-extrabold leading-[1.1] tracking-tight md:text-5xl lg:mt-4 lg:text-[60px] ${compact ? 'max-lg:sr-only' : ''}`}>
                   Kể điều bạn cần.
-                  <span className="home-ink block">Xem nó thành hình.</span>
+                  <span className="home-ink block">Freelancer bắt tay làm.</span>
                 </h1>
                 {/* tagline is a full sentence with its own punctuation and its own element (docs/BRAND.md). */}
                 <p className={`mt-3 max-w-xl text-base text-stone-300 lg:text-lg ${compact ? 'max-lg:hidden' : ''}`}>{BRAND.tagline}</p>
@@ -493,7 +468,7 @@ export default function HomeStage() {
                     type="button"
                     disabled={!canSubmit || dissolving}
                     onClick={run}
-                    aria-label="Để AI soạn đặc tả và dựng bản phác"
+                    aria-label="Để AI soạn đặc tả"
                     className="mb-2 grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white text-brand-900 transition hover:bg-brand-50 active:scale-95 disabled:cursor-not-allowed disabled:bg-white/12 disabled:text-stone-400"
                   >
                     <span className="material-symbols-outlined" aria-hidden>arrow_upward</span>
@@ -569,7 +544,7 @@ export default function HomeStage() {
                 <div className="home-rise">
                   <p className="inline-flex min-h-[28px] items-center gap-1 rounded-full bg-brand-400/20 px-2.5 font-display text-xs font-semibold text-brand-100">
                     <span className="material-symbols-outlined text-[16px]!" aria-hidden>smart_toy</span>
-                    Do AI soạn
+                    Do AI soạn trong {result.seconds} giây
                   </p>
                   {/* The focus lands here; aria-describedby makes a screen reader read the AI caution with the title (HON-68). */}
                   <h2 ref={resultTitle} tabIndex={-1} aria-describedby="home-ai-caution" className="mt-2 break-words font-display text-2xl font-extrabold leading-tight text-white md:text-4xl">
@@ -580,17 +555,17 @@ export default function HomeStage() {
                   <p id="home-ai-caution" className="mt-3 text-sm text-stone-400">Bản đặc tả này do AI soạn từ mô tả của bạn. AI có thể hiểu sai hoặc thiếu ý, hãy đọc kỹ và sửa trước khi đặt đơn.</p>
 
                   <div className="mt-5 rounded-2xl bg-white/6 p-4 ring-1 ring-inset ring-white/12">
-                    {picked?.itemCode && shownItem ? (
+                    {picked?.itemCode && pickedItem ? (
                       <>
                         <p className="font-display text-xs font-semibold uppercase tracking-wide text-brand-200">{picked.reason ? 'Gói AI đề xuất' : 'Gói gợi ý theo từ khoá'}</p>
-                        <p className="mt-1 font-display text-lg font-bold text-white">{shownItem.name}</p>
+                        <p className="mt-1 font-display text-lg font-bold text-white">{pickedItem.name}</p>
                         <p className="text-sm font-semibold text-stone-100">
-                          Giá từ <span className="tabular-nums text-brand-200">{money(shownItem.fromPriceVnd)}</span> · {daysLabel(shownItem.days)}
+                          Giá từ <span className="tabular-nums text-brand-200">{money(pickedItem.fromPriceVnd)}</span> · {daysLabel(pickedItem.days)}
                         </p>
                         <p className="mt-2 text-sm text-stone-300">{picked.reason ?? 'Gói này được gợi ý theo từ khoá trong mô tả của bạn, không phải do AI chọn. Bạn đổi được ở bước sau.'}</p>
                       </>
                     ) : (
-                      <p className="text-sm text-stone-200">AI chưa chọn được gói demo cho yêu cầu này. Bạn chọn gói ở bước sau; mỗi đơn tối đa {money(MAX_ORDER_VND)}.</p>
+                      <p className="text-sm text-stone-200">AI chưa chọn được gói phù hợp cho yêu cầu này. Bạn chọn gói ở bước sau; mỗi đơn tối đa {money(MAX_ORDER_VND)}.</p>
                     )}
                   </div>
 
