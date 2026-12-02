@@ -324,3 +324,4 @@ Founder khen trang chủ hạt sáng nhưng phần bản phác "demo" không h�
 - [ ] Còn chữ "POC/demo" ở Điều khoản, Hồ sơ, màn chọn vai trò đăng nhập, tên gói ("Demo shop mini"...), app freelancer và bảng so sánh. Đó là phạm vi nghiệp vụ (đơn dưới 3 triệu), cần founder chốt cách gọi rồi mới đổi đồng loạt
 - [ ] Phần `preview` do brief-worker soạn (HON-74) không còn được web dùng; bỏ ở lần dọn tiếp theo nếu founder không dùng lại
 
+- [x] Hàng câu mẫu ở trang chủ không còn thanh cuộn ngang (founder góp ý 2/12/2026): máy tính xếp 2 x 2 bốn câu đầu; điện thoại và máy tính bảng vuốt ngang, ẩn thanh (`.no-scrollbar`)

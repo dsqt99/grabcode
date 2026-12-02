@@ -498,7 +498,7 @@ export default function HomeStage() {
                   </div>
                 )}
 
-                <div className="-mx-4 mt-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:scroll-px-0 md:px-0" role="group" aria-label="Câu mẫu, bấm để dùng">
+                <div className="no-scrollbar -mx-4 mt-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:scroll-px-0 md:px-0 lg:flex-wrap lg:overflow-visible lg:[&>button:nth-child(n+5)]:hidden" role="group" aria-label="Câu mẫu, bấm để dùng">
                   {MENU.map((m) => (
                     <button
                       key={m.code}
@@ -508,7 +508,7 @@ export default function HomeStage() {
                         setPrompt(m.sampleQuestion);
                         box.current?.focus();
                       }}
-                      className="inline-flex min-h-[44px] w-56 shrink-0 snap-start items-center gap-2 rounded-2xl bg-white/6 px-3 py-2 text-left text-sm text-stone-200 ring-1 ring-inset ring-white/12 transition hover:bg-white/12 hover:text-white"
+                      className="inline-flex min-h-[44px] w-56 shrink-0 snap-start items-center gap-2 rounded-2xl lg:w-[calc(50%-4px)] bg-white/6 px-3 py-2 text-left text-sm text-stone-200 ring-1 ring-inset ring-white/12 transition hover:bg-white/12 hover:text-white"
                     >
                       <span className="line-clamp-2">{m.sampleQuestion}</span>
                     </button>
