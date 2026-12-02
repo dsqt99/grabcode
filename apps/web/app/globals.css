@@ -297,6 +297,9 @@
   .home-cover-veil { background: radial-gradient(ellipse 30% 36% at 75% 54%, rgba(7, 11, 67, 0.72), rgba(7, 11, 67, 0) 100%), linear-gradient(180deg, rgba(7, 11, 67, 0.35), rgba(7, 11, 67, 0) 30%, rgba(7, 11, 67, 0) 62%, #070b43 100%); }
   .home-cover { left: auto; right: 0; width: 64%; height: 100%; opacity: 0.62; -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
 }
+/* A row that scrolls sideways by swipe, Tab or trackpad, without the bar under it. */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 /* A line between two parts of the order route: light running along it. */
 .home-flow { background: linear-gradient(90deg, rgba(88, 213, 255, 0.15), #58d5ff, #45decc, rgba(88, 213, 255, 0.15)); background-size: 200% 100%; animation: home-slide 2.4s linear infinite; }
 .home-night[data-still] .home-flow { animation-play-state: paused; }
