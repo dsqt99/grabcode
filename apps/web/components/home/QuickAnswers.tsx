@@ -28,8 +28,8 @@ export default function QuickAnswers() {
       q: 'Giá bao nhiêu?',
       a: (
         <>
-          Giá khởi điểm của các gói demo là từ {money(Math.min(...PRICES))} đến {money(Math.max(...PRICES))}, mỗi đơn tối đa {money(MAX_ORDER_VND)}. {BRAND.name} đọc yêu cầu rồi báo giá chốt; bạn thấy giá đó rồi mới chuyển khoản.{' '}
-          <a href="#templates" className={link}>Xem {MENU.length} gói demo</a>
+          Giá khởi điểm của các gói là từ {money(Math.min(...PRICES))} đến {money(Math.max(...PRICES))}, mỗi đơn tối đa {money(MAX_ORDER_VND)}. {BRAND.name} đọc yêu cầu rồi báo giá chốt; bạn thấy giá đó rồi mới chuyển khoản.{' '}
+          <a href="#templates" className={link}>Xem {MENU.length} gói</a>
         </>
       ),
     },
@@ -57,7 +57,7 @@ export default function QuickAnswers() {
     },
     {
       q: 'AI làm hay người làm?',
-      a: <>AI soạn bản đặc tả từ mô tả của bạn để bạn sửa từng dòng. Người làm bản demo là freelancer. Giá chốt do người của {BRAND.name} báo, và chỉ bạn mới duyệt mốc, nghiệm thu.</>,
+      a: <>AI soạn bản đặc tả từ mô tả của bạn để bạn sửa từng dòng. Người làm đơn của bạn là freelancer. Giá chốt do người của {BRAND.name} báo, và chỉ bạn mới duyệt mốc, nghiệm thu.</>,
     },
   ];
 

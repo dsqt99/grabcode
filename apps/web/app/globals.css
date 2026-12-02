@@ -280,19 +280,26 @@
 
 /* ---- Home "night" stage (HON-67): the dark space the home page happens in. Unlayered on purpose, so these rules win
    over the base focus style and over the light utility classes of the sections reused below the stage. ---- */
-.home-night { background: #060b1f; }
+.home-night { background: #070b43; }
 /* Light outline, and the base focus ring recoloured for the dark canvas. box-shadow is left alone: it also draws the
    ring-1 borders of the buttons here. */
-:is(.home-night, .nav-night, .night) :focus-visible { outline: 2px solid #bad1ff; outline-offset: 2px; --tw-ring-color: #bad1ff; --tw-ring-offset-color: #060b1f; }
+:is(.home-night, .nav-night, .night) :focus-visible { outline: 2px solid #bad1ff; outline-offset: 2px; --tw-ring-color: #bad1ff; --tw-ring-offset-color: #070b43; }
 /* The line fills with light when the box has the focus, and the result heading only takes the focus so a screen
    reader starts there: neither needs a box drawn around it. */
 .home-night .home-line textarea:focus-visible, .home-night :is(h2, p)[tabindex='-1']:focus-visible { outline: none; box-shadow: none; }
-/* Inside the sketch phone the screen is light again. */
-.home-night .home-device :focus-visible { outline-color: #0a38a8; --tw-ring-color: #0a38a8; --tw-ring-offset-color: #fff; }
-/* The phone's scrolling screen is clipped by its rounded frame: its outline goes inside, with no ring outside. */
-.home-night .home-device [data-screen]:focus-visible { outline-offset: -3px; box-shadow: none; }
 /* The customer paused motion: the glows and the running line stand still (the light field stops in HomeStage). */
 .home-night[data-still] :is(.home-glow, .home-line)::after, .home-night[data-still] .home-glow { animation-play-state: paused; }
+/* The brand's cover picture (anh-bia.jpg): on a wide screen it fills the right half, behind the light; on a phone it
+   stays in the top part, behind the picture of the product, so the headline and the box stay easy to read. The veil blends its edges into the page. */
+.home-cover { position: absolute; left: 0; top: 0; width: 100%; height: 58svh; object-fit: cover; object-position: 50% 50%; opacity: 0.4; -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
+.home-cover-veil { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 20% at 50% 30%, rgba(7, 11, 67, 0.6), rgba(7, 11, 67, 0) 100%), linear-gradient(180deg, rgba(7, 11, 67, 0.3), rgba(7, 11, 67, 0) 30%); }
+@media (min-width: 1024px) {
+  .home-cover-veil { background: radial-gradient(ellipse 30% 36% at 75% 54%, rgba(7, 11, 67, 0.72), rgba(7, 11, 67, 0) 100%), linear-gradient(180deg, rgba(7, 11, 67, 0.35), rgba(7, 11, 67, 0) 30%, rgba(7, 11, 67, 0) 62%, #070b43 100%); }
+  .home-cover { left: auto; right: 0; width: 64%; height: 100%; opacity: 0.62; -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
+}
+/* A line between two parts of the order route: light running along it. */
+.home-flow { background: linear-gradient(90deg, rgba(88, 213, 255, 0.15), #58d5ff, #45decc, rgba(88, 213, 255, 0.15)); background-size: 200% 100%; animation: home-slide 2.4s linear infinite; }
+.home-night[data-still] .home-flow { animation-play-state: paused; }
 .home-glow { position: absolute; border-radius: 9999px; will-change: transform; }
 .home-glow-a {
   left: -22vmax; top: -34vmax; width: 78vmax; height: 78vmax;
@@ -331,7 +338,7 @@
 }
 .home-line[data-state='awake']::after, .home-line[data-state='busy']::after { transform: scaleX(1); box-shadow: 0 0 22px 2px rgba(103, 232, 249, 0.45); }
 .home-rise { animation: home-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-/* The sketch phone comes out of the light. */
+/* The order card comes out of the light. */
 .home-materialize { animation: home-materialize 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s both; }
 @keyframes home-slide { to { background-position: -200% 0; } }
 @keyframes home-drift-a { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(7%, 9%, 0) scale(1.12); } }
@@ -339,7 +346,7 @@
 @keyframes home-rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes home-materialize { from { opacity: 0; transform: scale(0.94); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .home-glow, .home-rise, .home-materialize, .home-line::after { animation: none !important; }
+  .home-glow, .home-rise, .home-materialize, .home-flow, .home-line::after { animation: none !important; }
   .home-line::after { transition: none; }
 }
 /* Printed without background graphics, transparent text would vanish. */
@@ -349,18 +356,18 @@
 
 /* The header on the home page, and the sections and footer under the stage: the same components as everywhere else,
    shown on the night background. Only colours change here. */
-.nav-night nav { background: #060b1f; border-color: rgba(255, 255, 255, 0.1); }
+.nav-night nav { background: #070b43; border-color: rgba(255, 255, 255, 0.1); }
 .nav-night .btn-ghost, .nav-night .btn-icon { color: #e7e5e4; }
 .nav-night .btn-ghost:hover, .nav-night .btn-icon:hover { background: rgba(255, 255, 255, 0.1); }
 .nav-night .btn-secondary { background: rgba(255, 255, 255, 0.1); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
 .nav-night .btn-secondary:hover { background: rgba(255, 255, 255, 0.18); }
 .nav-night .btn-primary { background: #fff; color: #0d2766; }
 .nav-night .btn-primary:hover { background: #dce8ff; }
-.nav-night #main-menu { background: #0a1230; border-color: rgba(255, 255, 255, 0.1); }
+.nav-night #main-menu { background: #0a1055; border-color: rgba(255, 255, 255, 0.1); }
 .nav-night #main-menu a:not(.btn-primary) { color: #fff; }
 .nav-night #main-menu a:not(.btn-primary):hover { background: rgba(255, 255, 255, 0.08); }
 
-:is(.night, body:has(.home-night) > footer) { background: #060b1f; color: #d6d3d1; border-color: rgba(255, 255, 255, 0.1); }
+:is(.night, body:has(.home-night) > footer) { background: #070b43; color: #d6d3d1; border-color: rgba(255, 255, 255, 0.1); }
 :is(.night, body:has(.home-night) > footer) :is(.text-stone-900, h2, h3) { color: #fff; }
 :is(.night, body:has(.home-night) > footer) :is(.text-stone-700, .text-stone-600) { color: #d6d3d1; }
 :is(.night, body:has(.home-night) > footer) :is(.text-brand-800, .text-brand-700) { color: #bad1ff; }

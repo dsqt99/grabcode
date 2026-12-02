@@ -1,7 +1,5 @@
-import type { MenuItemCode } from './pricing';
-
-// The light the home page is made of (HON-67 "lời bạn kể thành sản phẩm"): a few thousand points that drift, gather
-// into the outline of what the customer describes, swirl while the AI works and settle around the finished sketch.
+// The light the home page is made of (HON-67): a few thousand points that drift, gather into the picture of what the
+// product does (a customer, the AI, freelancers), swirl while the AI works and settle around the finished order summary.
 // Plain canvas 2D, no library. Decoration only: everything it shows is also in the page as text.
 
 export interface Box {
@@ -14,7 +12,7 @@ export interface Box {
 /** drift = wander; vortex = orbit a centre (the AI is working). Points that have a target go to it in either mode. */
 export type FieldMode = 'drift' | 'vortex';
 
-const COLORS = ['#8db2ff', '#67e8f9', '#dce8ff'];
+const COLORS = ['#8db2ff', '#58d5ff', '#45decc', '#dce8ff'];
 
 export class ParticleField {
   /** Points in use. Starts at the full count and only goes down, when the device cannot keep up (see `thin`). */
@@ -209,8 +207,8 @@ export class ParticleField {
       ctx.fillStyle = COLORS[c];
       for (let i = c; i < n; i += COLORS.length) {
         // Points in a shape are brighter and a touch larger than the ones that wander.
-        ctx.globalAlpha = held[i] ? 0.9 : 0.28 + seed[i] * 0.3;
-        const s = held[i] ? 1.9 : 1.1 + seed[i];
+        ctx.globalAlpha = held[i] ? 1 : 0.28 + seed[i] * 0.3;
+        const s = held[i] ? 2.6 : 1.1 + seed[i];
         ctx.fillRect(x[i] - s / 2, y[i] - s / 2, s, s);
       }
     }
@@ -273,122 +271,56 @@ function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
   ctx.closePath();
 }
 
-type Glyph = (g: CanvasRenderingContext2D, s: (v: number) => number) => void;
-
-/** What sits inside the phone outline for each kind of demo; drawn in a 100 x 190 box. */
-const GLYPH: Record<MenuItemCode, Glyph> = {
-  DEMO_LANDING: (g, s) => {
-    rr(g, s(14), s(24), s(72), s(48), s(8));
-    g.stroke();
-    g.fillRect(s(14), s(84), s(56), s(5));
-    g.fillRect(s(14), s(96), s(40), s(4));
-    rr(g, s(14), s(140), s(72), s(20), s(10));
-    g.fill();
-  },
-  DEMO_SHOP: (g, s) => {
-    for (const [x, y] of [[14, 24], [54, 24], [14, 78], [54, 78]] as const) {
-      rr(g, s(x), s(y), s(32), s(44), s(6));
-      g.stroke();
-    }
-    rr(g, s(14), s(140), s(72), s(20), s(10));
-    g.fill();
-  },
-  DEMO_CHATBOT: (g, s) => {
-    rr(g, s(12), s(28), s(52), s(24), s(10));
-    g.stroke();
-    rr(g, s(36), s(64), s(52), s(24), s(10));
-    g.fill();
-    rr(g, s(12), s(100), s(44), s(24), s(10));
-    g.stroke();
-    rr(g, s(12), s(144), s(76), s(16), s(8));
-    g.stroke();
-  },
-  DEMO_SHEETS_SYNC: (g, s) => {
-    rr(g, s(12), s(30), s(76), s(110), s(6));
-    g.stroke();
-    g.fillRect(s(12), s(30), s(76), s(14));
-    for (const y of [66, 88, 110]) g.fillRect(s(12), s(y), s(76), s(2.5));
-    for (const x of [37, 63]) g.fillRect(s(x), s(30), s(2.5), s(110));
-  },
-  DEMO_BOOKING: (g, s) => {
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
-        rr(g, s(13 + c * 19), s(30 + r * 24), s(15), s(18), s(4));
-        if (r === 1 && c === 2) g.fill();
-        else g.stroke();
-      }
-    }
-    rr(g, s(14), s(140), s(72), s(20), s(10));
-    g.fill();
-  },
-  APP_CHECKUP: (g, s) => {
-    g.beginPath();
-    g.arc(s(44), s(70), s(26), 0, Math.PI * 2);
-    g.stroke();
-    g.beginPath();
-    g.moveTo(s(63), s(90));
-    g.lineTo(s(84), s(116));
-    g.stroke();
-    g.fillRect(s(32), s(63), s(24), s(4));
-    g.fillRect(s(32), s(74), s(16), s(4));
-    for (const y of [136, 150]) g.fillRect(s(14), s(y), s(72), s(4));
-  },
-  DEMO_AI_DOCS: (g, s) => {
-    g.beginPath();
-    g.moveTo(s(18), s(24));
-    g.lineTo(s(58), s(24));
-    g.lineTo(s(74), s(40));
-    g.lineTo(s(74), s(100));
-    g.lineTo(s(18), s(100));
-    g.closePath();
-    g.stroke();
-    for (const y of [52, 64, 76]) g.fillRect(s(28), s(y), s(36), s(4));
-    rr(g, s(30), s(116), s(58), s(34), s(12));
-    g.fill();
-  },
-  DEMO_APP_FLOW: (g, s) => {
-    rr(g, s(12), s(34), s(22), s(40), s(5));
-    g.stroke();
-    rr(g, s(39), s(72), s(22), s(40), s(5));
-    g.fill();
-    rr(g, s(66), s(110), s(22), s(40), s(5));
-    g.stroke();
-    g.beginPath();
-    g.moveTo(s(34), s(60));
-    g.lineTo(s(39), s(78));
-    g.moveTo(s(61), s(98));
-    g.lineTo(s(66), s(116));
-    g.stroke();
-  },
-};
-
-/** The phone that fits in `box`: centred, never taller or wider than the box, 9 : 17 like the real sketch. */
-export function phoneBox(box: Box): Box {
-  const h = Math.min(box.h, box.w * (190 / 100));
-  const w = h * (100 / 190);
-  return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
-}
-
-/** Outline of a phone with the glyph of the pack inside it; null = an empty phone still waiting to know. */
-export function packPoints(code: MenuItemCode | null, box: Box, step = 3): Float32Array {
-  const ph = phoneBox(box);
-  const ctx = offscreen(ph.w, ph.h);
+/**
+ * What the product is, drawn in light: the customer on the left, Ai Code AI in the middle (a frame like the logo's),
+ * freelancers on the right, and the lines that join them. Fits `box` (about 1.5 : 1 is its natural shape).
+ */
+export function linkPoints(box: Box, step = 3): Float32Array {
+  const ctx = offscreen(box.w, box.h);
   if (!ctx) return new Float32Array(0);
-  const s = (v: number) => (v * ph.w) / 100;
+  const u = Math.min(box.w / 1.5, box.h); // one unit: the shape never gets taller than it is wide
+  const cx = box.w / 2;
+  const cy = box.h / 2;
+  const lw = Math.max(step, u * 0.012);
   ctx.strokeStyle = ctx.fillStyle = '#fff';
-  ctx.lineWidth = Math.max(step, s(2.6));
+  ctx.lineWidth = lw;
   ctx.lineJoin = ctx.lineCap = 'round';
-  rr(ctx, s(3), s(3), s(94), s(184), s(15));
+  /** A person: head and shoulders. */
+  const person = (x: number, y: number, r: number) => {
+    ctx.beginPath();
+    ctx.arc(x, y - r * 0.55, r * 0.42, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y + r * 0.95, r * 0.8, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+  };
+  const reach = Math.min(box.w / 2 - u * 0.12, u * 0.74);
+  const hub = u * 0.26;
+  const me = { x: cx - reach, y: cy };
+  const them = [-0.58, 0, 0.58].map((k) => ({ x: cx + reach, y: cy + k * u * 0.5 }));
+  // lines first: the people and the frame are drawn over their ends
+  ctx.lineWidth = Math.max(step * 0.8, lw * 0.75);
+  ctx.beginPath();
+  ctx.moveTo(me.x + u * 0.12, me.y);
+  ctx.lineTo(cx - hub / 2, cy);
   ctx.stroke();
-  ctx.fillRect(s(40), s(10), s(20), s(2.6));
-  ctx.lineWidth = Math.max(step, s(2.2)); // never thinner than the sampling step, or an edge can fall between rows
-  if (code) GLYPH[code](ctx, s);
-  else {
-    ctx.setLineDash([s(5), s(5)]);
-    rr(ctx, s(18), s(54), s(64), s(76), s(8));
+  for (const t of them) {
+    ctx.beginPath();
+    ctx.moveTo(cx + hub / 2, cy);
+    ctx.bezierCurveTo(cx + hub / 2 + u * 0.22, cy, t.x - u * 0.3, t.y, t.x - u * 0.1, t.y);
     ctx.stroke();
   }
-  return inkPoints(ctx, ph, step);
+  ctx.lineWidth = lw;
+  person(me.x, me.y, u * 0.14);
+  for (const t of them) person(t.x, t.y, u * 0.09);
+  // Ai Code AI: a rounded frame with the four corner brackets of the logo and "AI" inside it
+  rr(ctx, cx - hub / 2, cy - hub / 2, hub, hub, hub * 0.2);
+  ctx.stroke();
+  ctx.font = `800 ${Math.round(hub * 0.46)}px "Plus Jakarta Sans", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('AI', cx, cy + hub * 0.03);
+  return inkPoints(ctx, box, step);
 }
 
 /** Border of a rounded box: the light settles around the finished sketch. */
