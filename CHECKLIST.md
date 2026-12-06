@@ -326,3 +326,7 @@ Founder khen trang chủ hạt sáng nhưng phần bản phác "demo" không h�
 
 - [x] Hàng câu mẫu ở trang chủ không còn thanh cuộn ngang (founder góp ý 2/12/2026): máy tính xếp 2 x 2 bốn câu đầu; điện thoại và máy tính bảng vuốt ngang, ẩn thanh (`.no-scrollbar`)
 - [x] Bỏ ảnh bìa khỏi nền trang chủ (founder 2/12/2026: "lỗi quá"): nền chỉ còn navy `#070b43`, ánh sáng và lưới; hạt sáng vẫn dùng màu cyan/mint lấy từ ảnh. Xoá `apps/web/public/brand/`; bản gốc vẫn ở `assets/brand/anh-bia.jpg`
+
+## AI/LLM Đợt 0: đo AI hiện có với model thật (HON-75) — branch `chore/hon-75-ai-eval-harness`
+- [x] Bộ đo `workers/brief-worker/scripts/ai-eval.ts` (24 yêu cầu: 8 gói, mơ hồ, quá to, chèn chỉ dẫn; đo JSON/khoá/gói/giới hạn/độ trễ/token). Chạy: `pnpm --filter @grabcode/brief-worker eval:ai`.
+- [ ] Chạy bộ đo với model tự host thật: CHẶN, thiếu `LLM_API_KEY` (endpoint mặc định trả 401) và chưa có địa chỉ staging. Founder cần cấp khoá.
