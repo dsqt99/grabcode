@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { AckPolicy, connect, type JsMsg } from 'nats';
 import postgres from 'postgres';
 import {
+  KICKOFF_PATH,
   RepoHandoverRequestedEventSchema,
   RepoRequestedEventSchema,
   STREAM_NAME,
@@ -86,6 +87,22 @@ async function provision(d: RepoRequestedEvent['data']): Promise<RepoProvisioned
       'commit CLAUDE.md',
     );
   } else expect(existing, [200], 'read CLAUDE.md');
+
+  // 2b. HON-77 B3: docs/KICKOFF.md next to it, same rule (only if missing). Absent kickoffMd = repo exactly as before.
+  if (d.kickoffMd) {
+    const kickoff = await gh('GET', `/repos/${full}/contents/${KICKOFF_PATH}`);
+    if (kickoff.status === 404) {
+      expect(
+        await gh('PUT', `/repos/${full}/contents/${KICKOFF_PATH}`, {
+          message: `chore: add ${KICKOFF_PATH} for ${d.orderId}`,
+          content: Buffer.from(d.kickoffMd, 'utf8').toString('base64'),
+          branch,
+        }),
+        [201],
+        `commit ${KICKOFF_PATH}`,
+      );
+    } else expect(kickoff, [200], `read ${KICKOFF_PATH}`);
+  }
 
   // 3. No force-push / branch deletion, so milestone SHAs stay reachable.
   // Private repos need a paid org plan for protection: best-effort, warn and go on.

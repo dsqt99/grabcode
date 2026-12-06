@@ -32,6 +32,12 @@
         },
         "claudeMd": {
           "type": "string"
+        },
+        "kickoffMd": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

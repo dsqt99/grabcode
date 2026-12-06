@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { etaLabel, type OrderDto } from '@grabcode/contracts/schemas';
 import { formatVnd, listJobs } from '../lib/coderStore';
+import OfferCardView from './OfferCardView';
 
 const REFRESH_MS = 15_000;
 
@@ -75,7 +76,7 @@ export default function JobBoard({ onClaim }: { onClaim: (orderId: string) => Pr
                 <p className="text-xs text-teal-800">Bạn nhận</p>
                 <p className="font-display text-[28px] font-extrabold tabular-nums text-teal-800">{formatVnd(j.payoutVnd)}</p>
               </div>
-              <p className="line-clamp-3 text-sm text-stone-700">{j.brief.scopeSummary || j.prompt}</p>
+              {j.offerCard ? <OfferCardView card={j.offerCard} /> : <p className="line-clamp-3 text-sm text-stone-700">{j.brief.scopeSummary || j.prompt}</p>}
               <p className="help mt-0!">{j.brief.milestones.length} mốc · tiền trả theo từng mốc khách duyệt, mốc cuối khi khách nghiệm thu.</p>
               <button type="button" disabled={busy !== null} onClick={() => claim(j.id)} className="btn-primary w-full">
                 {busy === j.id ? 'Đang nhận…' : 'Nhận việc này'}

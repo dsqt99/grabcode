@@ -5,6 +5,9 @@ import { AckPolicy, connect, type JsMsg } from 'nats';
 import postgres from 'postgres';
 import {
   BriefRequestedEventSchema,
+  OfferAidRequestedEventSchema,
+  type OfferAidFailedEvent,
+  type OfferAidGeneratedEvent,
   STREAM_NAME,
   STREAM_SUBJECTS,
   SUBJECTS,
@@ -14,6 +17,7 @@ import {
   type BriefProgressEvent,
   type BriefStage,
 } from '@grabcode/contracts/schemas';
+import { generateAid } from './aid';
 import { generate, isRetryable, llmEnv, NonRetryable, type LlmConfig } from './llm';
 
 const { baseUrl: BASE_URL, model: MODEL, apiKey: API_KEY, configured: LLM_CONFIGURED } = llmEnv(process.env);
@@ -95,8 +99,63 @@ async function handle(m: JsMsg) {
   m.ack();
 }
 
+// HON-77: offer card + kickoff pack. Own durable, so the brief consumer above is untouched. AI_OFFER_AID=0 = acknowledged and skipped.
+const AID_DURABLE = 'brief-worker-offer-aid';
+const AID_CFG: LlmConfig = { ...CFG, stream: false, timeoutMs: 120_000 };
+await jsm.consumers.add(STREAM_NAME, {
+  durable_name: AID_DURABLE,
+  ack_policy: AckPolicy.Explicit,
+  filter_subject: SUBJECTS.OFFER_AID_REQUESTED,
+  max_deliver: MAX_DELIVER,
+  ack_wait: 150_000_000_000,
+});
+
+async function handleAid(m: JsMsg) {
+  const event = OfferAidRequestedEventSchema.parse(m.json());
+  const [seen] = await sql`select 1 from brief_worker.processed_events where event_id = ${event.event_id}`;
+  if (seen) return m.ack();
+  const { orderId } = event.data;
+  const publishAid = (subject: string, e: OfferAidGeneratedEvent | OfferAidFailedEvent) => js.publish(subject, JSON.stringify(e), { msgID: `${event.event_id}:result` });
+  if (process.env.AI_OFFER_AID === '0' || !LLM_CONFIGURED) {
+    // Off or not set up: nothing is published and nothing is logged; the offer and the repo look as before.
+    await sql`insert into brief_worker.processed_events (event_id) values (${event.event_id}) on conflict do nothing`;
+    return m.ack();
+  }
+  try {
+    const { card, kickoff, usage } = await generateAid(AID_CFG, event.data);
+    await publishAid(SUBJECTS.OFFER_AID_GENERATED, { event_id: randomUUID(), type: SUBJECTS.OFFER_AID_GENERATED, occurred_at: new Date().toISOString(), data: { orderId, card, kickoff, usage } });
+    console.log(`offer aid ready order=${orderId} card=${!!card} kickoff=${!!kickoff}`);
+  } catch (err) {
+    const retryable = isRetryable(err);
+    if (retryable && m.info.deliveryCount < MAX_DELIVER) {
+      const delay = 2 ** m.info.deliveryCount * 1000;
+      console.warn(`offer aid order=${orderId} attempt ${m.info.deliveryCount} failed, retry in ${delay}ms: ${String(err)}`);
+      return m.nak(delay);
+    }
+    console.error(`offer aid order=${orderId} failed permanently: ${String(err)}`);
+    await publishAid(SUBJECTS.OFFER_AID_FAILED, {
+      event_id: randomUUID(),
+      type: SUBJECTS.OFFER_AID_FAILED,
+      occurred_at: new Date().toISOString(),
+      data: { orderId, error: err instanceof Error ? err.message : String(err), retryable, usage: { task: 'OFFER_AID', model: MODEL, promptTokens: null, completionTokens: null, latencyMs: 0 } },
+    });
+  }
+  await sql`insert into brief_worker.processed_events (event_id) values (${event.event_id}) on conflict do nothing`;
+  m.ack();
+}
+
+const aidMessages = await (await js.consumers.get(STREAM_NAME, AID_DURABLE)).consume();
+void (async () => {
+  for await (const m of aidMessages) {
+    await handleAid(m).catch((err) => {
+      console.error('offer aid handler crashed', err);
+      m.nak(5000);
+    });
+  }
+})();
+
 const messages = await (await js.consumers.get(STREAM_NAME, DURABLE)).consume();
-for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => void messages.close());
+for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => void Promise.all([messages.close(), aidMessages.close()]));
 console.log(`brief-worker started (model=${MODEL}, endpoint=${new URL(BASE_URL).host}${CFG.scopeCheck ? ', scope check on' : ', scope check off'}${LLM_CONFIGURED ? '' : ', LLM_API_KEY missing: every brief will fail'})`);
 for await (const m of messages) {
   await handle(m).catch((err) => {
