@@ -47,3 +47,10 @@ test('sendTelegram: 5xx/429 throw (retry), other 4xx is logged only', async () =
   await assert.rejects(sendTelegram(cfg, 'x', fake(429)));
   await sendTelegram(cfg, 'x', fake(400));
 });
+
+test('chat.flagged tells ops who wrote and what kind of contact, never the message; the message is not in the event', () => {
+  const t = adminNoticeFor('chat.flagged', { amountVnd: 0, orderId: 'GC-1006', partyName: 'Chị Lan', partyPhone: null, partyEmail: null, contactKinds: ['PHONE', 'BANK'], senderRole: 'CUSTOMER', adminUrl: 'https://grabcode.vn/admin' });
+  assert.match(t, /Chat đơn GC-1006: khách Chị Lan có vẻ gửi số điện thoại, chuyển khoản riêng/);
+  assert.match(t, /Tin vẫn gửi bình thường/);
+  assert.match(adminNoticeFor('chat.flagged', { amountVnd: 0, orderId: 'GC-1', partyName: 'An', partyPhone: null, partyEmail: null, contactKinds: ['ZALO'], senderRole: 'CODER', adminUrl: 'x' }), /freelancer An có vẻ gửi Zalo/);
+});

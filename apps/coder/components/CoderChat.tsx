@@ -2,17 +2,24 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ChatMessage } from '@grabcode/contracts';
+import { useChatAssist, type AssistCall } from '@grabcode/auth-ui';
 
 export default function CoderChat({
   messages,
   onSend,
   disabled,
+  orderId,
+  assistCall,
 }: {
   messages: ChatMessage[];
   onSend: (text: string) => void;
   disabled?: boolean;
+  /** Both set (API mode) = the assistant bar shows. It only suggests; the coder decides what to send. */
+  orderId?: string;
+  assistCall?: AssistCall;
 }) {
   const [text, setText] = useState('');
+  const assist = useChatAssist(orderId ?? null, assistCall ?? null);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -51,10 +58,61 @@ export default function CoderChat({
             >
               {!mine && <p className="text-xs font-semibold text-stone-600">{m.senderName}</p>}
               {m.text}
+              {!mine && assist.flags.find((f) => f.messageId === m.id) && (
+                <p className="mt-1 rounded-lg bg-amber-50 p-2 text-xs text-amber-900" role="note">
+                  Có vẻ ngoài phạm vi đặc tả: {assist.flags.find((f) => f.messageId === m.id)!.reason} Gợi ý của trợ lý; nếu đúng, báo khách mở đơn bổ sung.
+                </p>
+              )}
             </div>
           );
         })}
       </div>
+      {orderId && assistCall && (
+        <div className="space-y-2 px-3 pt-3">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-outline btn-sm" disabled={assist.busy || disabled || !text.trim()} onClick={() => void assist.ask('REWRITE', text.trim())}>
+              Viết lại cho khách dễ hiểu
+            </button>
+            <button type="button" className="btn-outline btn-sm" disabled={assist.busy || messages.length === 0} onClick={() => void assist.ask('SUMMARY')}>
+              Tóm tắt chat
+            </button>
+            {assist.busy && <span className="self-center text-xs text-stone-600" role="status">Trợ lý đang đọc…</span>}
+          </div>
+          {assist.message && <p className="text-sm text-stone-700" role="status">{assist.message}</p>}
+          {assist.job?.result && 'text' in assist.job.result && (
+            <div className="rounded-xl bg-stone-50 p-3 text-sm" role="status">
+              <p className="font-semibold">Gợi ý viết lại</p>
+              <p className="mt-1 whitespace-pre-wrap">{assist.job.result.text}</p>
+              <p className="mt-1 text-xs text-stone-600">Trợ lý chỉ gợi ý. Bạn xem lại rồi tự bấm gửi.</p>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  className="btn-primary btn-sm"
+                  onClick={() => {
+                    const j = assist.job!;
+                    setText((j.result as { text: string }).text);
+                    assist.answer(j.id, true);
+                    assist.dismiss();
+                  }}
+                >
+                  Dùng bản này
+                </button>
+                <button type="button" className="btn-outline btn-sm" onClick={() => (assist.answer(assist.job!.id, false), assist.dismiss())}>
+                  Giữ tin của tôi
+                </button>
+              </div>
+            </div>
+          )}
+          {assist.job?.result && 'points' in assist.job.result && (
+            <div className="rounded-xl bg-stone-50 p-3 text-sm" role="status">
+              <p className="font-semibold">Tóm tắt trao đổi</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">{assist.job.result.points.map((p) => <li key={p}>{p}</li>)}</ul>
+              <p className="mt-1 text-xs text-stone-600">Trợ lý tóm tắt từ tin nhắn trong đơn, có thể sai.</p>
+              <button type="button" className="btn-outline btn-sm mt-2" onClick={assist.dismiss}>Đóng</button>
+            </div>
+          )}
+        </div>
+      )}
       <form onSubmit={submit} className="flex gap-2 p-3">
         <input
           value={text}

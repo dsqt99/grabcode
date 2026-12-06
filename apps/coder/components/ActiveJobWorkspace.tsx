@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { CoderState, HandIn } from '../lib/coderStore';
-import { formatVnd, getMilestones, repoUrlOf } from '../lib/coderStore';
+import { assistCall, formatVnd, getMilestones, repoUrlOf } from '../lib/coderStore';
 import { BRAND } from '@grabcode/contracts';
 import { useOrderRepo } from '../lib/repo';
 import CoderChat from './CoderChat';
@@ -236,7 +236,7 @@ export default function ActiveJobWorkspace({
         </ol>
       </section>
 
-      <CoderChat messages={state.chat} onSend={onSendChat} disabled={state.completed} />
+      <CoderChat messages={state.chat} onSend={onSendChat} disabled={state.completed} {...(real && order ? { orderId: order.id, assistCall } : {})} />
 
       <Sheet
         open={!!handIn && !!cur}

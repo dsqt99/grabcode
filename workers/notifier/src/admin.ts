@@ -2,7 +2,7 @@
 // Idempotent per event_id (notifier.processed_admin_events). Telegram not configured -> the notice is logged and the event acked.
 import { AckPolicy, type JsMsg, type NatsConnection } from 'nats';
 import type { Sql } from 'postgres';
-import { OrderEventSchema, PaymentReportedEventSchema, PayoutRequestedEventSchema, STREAM_NAME, SUBJECTS } from '@grabcode/contracts/schemas';
+import { ChatFlaggedEventSchema, OrderEventSchema, PaymentReportedEventSchema, PayoutRequestedEventSchema, STREAM_NAME, SUBJECTS } from '@grabcode/contracts/schemas';
 import { ADMIN_SUBJECTS, adminNoticeFor, type AdminFacts, type AdminSubject } from './adminMessages';
 import { sendTelegram, telegramConfig } from './telegram';
 
@@ -16,6 +16,11 @@ interface PayoutRow { amount_vnd: number; bank_account: string; name: string; ph
 
 // shortcut: reads core.orders / users / payout_requests directly (core-api owns them), same as the push subscriptions.
 async function factsFor(sql: Sql, raw: { type: string }): Promise<AdminFacts | null> {
+  if (raw.type === SUBJECTS.CHAT_FLAGGED) {
+    // Built from the event alone: nothing else is read, the message text is not even in the event.
+    const e = ChatFlaggedEventSchema.parse(raw);
+    return { orderId: e.data.orderId, amountVnd: 0, partyName: e.data.senderName, partyPhone: null, partyEmail: null, contactKinds: e.data.kinds, senderRole: e.data.senderRole, adminUrl: ADMIN_URL };
+  }
   if (raw.type === SUBJECTS.PAYOUT_REQUESTED) {
     const e = PayoutRequestedEventSchema.parse(raw);
     const [p] = await sql<PayoutRow[]>`select p.amount_vnd, p.bank_account, u.name, u.phone, u.email

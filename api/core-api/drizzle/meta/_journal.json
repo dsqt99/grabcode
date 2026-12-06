@@ -176,6 +176,13 @@
       "when": 1796216270631,
       "tag": "0024_hon76_scope_check_ai_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796575402471,
+      "tag": "0025_hon76_c1_assist_jobs",
+      "breakpoints": true
     }
   ]
 }
