@@ -63,7 +63,6 @@ for (let r = 0; r < runs; r++) for (const c of CASES) {
     row.ms = Math.round(performance.now() - t0);
     let raw: Record<string, unknown> = {};
     try { raw = JSON.parse(last.raw ?? '{}'); } catch { /* ignore */ }
-    const q = raw.questions as unknown[] | undefined;
     const pv = raw.preview as { brand?: string; tagline?: string; cta?: string; items?: { name?: string; detail?: string }[] } | undefined;
     Object.assign(row, {
       ok: true, jsonOk: !!last.raw, keysOk: ['recommendedItem', 'recommendReason', 'questions', 'preview'].every((k) => k in raw),
