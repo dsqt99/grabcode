@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AIBriefSchema, OrderTierSchema } from './brief';
 import { VnPhoneSchema } from './phone';
 import { MenuItemCodeSchema } from './pricing';
+import { OfferCardSchema } from './offerAid';
 
 // Order core (S1). Postgres core.orders is the source of truth; every status change also writes an outbox event.
 
@@ -214,6 +215,8 @@ export const OrderSchema = z.object({
   disputeReason: z.string().nullable(),
   /** null until the order is first DELIVERED with a READY repo. */
   sandbox: SandboxSchema.nullable(),
+  /** HON-77 B1: the offer card, shown to coders only (null for the customer, and while it is not ready or the AI is off). */
+  offerCard: OfferCardSchema.nullish(),
   customer: OrderPartySchema,
   coder: OrderPartySchema.extend({ stats: CoderStatsSchema }).nullable(),
   createdAt: z.string(),

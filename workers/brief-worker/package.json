@@ -7,7 +7,7 @@
     "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
     "start": "tsx --env-file-if-exists=../../.env src/main.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/draft.test.ts src/llm.test.ts"
+    "test": "tsx --test src/draft.test.ts src/llm.test.ts src/aid.test.ts src/kickoff.test.ts"
   },
   "dependencies": {
     "@grabcode/contracts": "workspace:*",

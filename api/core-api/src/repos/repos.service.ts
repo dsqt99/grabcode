@@ -2,6 +2,8 @@ import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundExce
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import {
+  renderKickoff,
+  withKickoffPointer,
   SUBJECTS,
   type OrderRepo,
   type RepoCreateSchema,
@@ -32,7 +34,7 @@ export class ReposService {
    */
   async request(user: UserRow, input: z.output<typeof RepoCreateSchema>): Promise<OrderRepo> {
     // Only the coder the order is assigned to (status IN_PROGRESS or later) may open its repo.
-    const [order] = await this.db.select({ coderUserId: orders.coderUserId }).from(orders).where(eq(orders.id, input.orderId));
+    const [order] = await this.db.select({ coderUserId: orders.coderUserId, kickoff: orders.kickoff, brief: orders.brief, title: orders.title }).from(orders).where(eq(orders.id, input.orderId));
     if (!order) throw new NotFoundException({ message: 'Order not found' });
     if (order.coderUserId !== user.id) throw new ForbiddenException({ message: 'Not the assigned coder of this order' });
     const [profile] = await this.db
@@ -58,7 +60,9 @@ export class ReposService {
           title: input.title,
           repoName: repoNameFor(input.orderId),
           coderGithubLogin: login,
-          claudeMd: input.claudeMd,
+          // HON-77 B3: the kickoff pack goes to its own file; CLAUDE.md only gets one pointer line. No pack = repo as before.
+          claudeMd: order.kickoff ? withKickoffPointer(input.claudeMd) : input.claudeMd,
+          kickoffMd: order.kickoff ? renderKickoff({ title: order.title, milestones: order.brief.milestones, acceptanceCriteria: order.brief.acceptanceCriteria }, order.kickoff) : null,
         },
       };
       await tx.insert(outbox).values({ eventId: event.event_id, subject: event.type, payload: event });

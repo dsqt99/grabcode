@@ -113,7 +113,7 @@ export const BriefScopeCheckSchema = z.object({
  * HON-76: what one AI call cost, reported by the worker next to its result. core-api writes one row of core.ai_calls per
  * call (task, model, tokens, time) so cost and quality can be measured; tokens are absent when the endpoint sent no usage.
  */
-export const AI_TASKS = ['BRIEF', 'ACCEPTANCE_REPORT', 'CHAT_ASSIST'] as const;
+export const AI_TASKS = ['BRIEF', 'ACCEPTANCE_REPORT', 'CHAT_ASSIST', 'OFFER_AID'] as const;
 export const AiTaskSchema = z.enum(AI_TASKS);
 export const AiCallUsageSchema = z.object({
   task: AiTaskSchema,

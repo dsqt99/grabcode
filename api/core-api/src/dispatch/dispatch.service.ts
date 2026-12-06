@@ -1,6 +1,7 @@
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import { OFFER_SECONDS, PRESENCE_TTL_SECONDS, SUBJECTS, WAVE_SIZE, type DispatchOffer, type Presence } from '@grabcode/contracts/schemas';
+import { recordOfferOutcome } from '../ai/offerAid';
 import { DB, type Db } from '../db/client';
 import { dispatchOffers, orders, users } from '../db/schema';
 import { emit, OrdersService } from '../orders/orders.service';
@@ -132,7 +133,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         expiresAt: r.expiresAt.toISOString(),
         secondsLeft: Math.max(0, left),
         createdAt: r.createdAt.toISOString(),
-        order: (await this.orders.load(eq(orders.id, r.orderId)))[0],
+        order: (await this.orders.load(eq(orders.id, r.orderId), 1, 'newest', true))[0],
       })),
     );
   }
@@ -157,7 +158,8 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       await dispatchEvent(tx, SUBJECTS.DISPATCH_ACCEPTED, { orderId: row.id, wave: offer.wave, coderUserIds: [user.id] });
       return row.id;
     });
-    return (await this.orders.load(eq(orders.id, orderId)))[0];
+    await recordOfferOutcome(this.db, orderId, true);
+    return (await this.orders.load(eq(orders.id, orderId), 1, 'newest', true))[0];
   }
 
   /** Job board: paid orders nobody took yet, oldest first. A coder never sees (or claims) their own order. */
@@ -167,6 +169,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       and(inArray(orders.status, ['FUNDED', 'DISPATCHED']), isNull(orders.coderUserId), ne(orders.customerUserId, user.id)),
       50,
       'oldest',
+      true,
     );
   }
 
@@ -193,14 +196,16 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         .returning({ wave: dispatchOffers.wave });
       await dispatchEvent(tx, SUBJECTS.DISPATCH_ACCEPTED, { orderId: row.id, wave: lost[0]?.wave ?? 0, coderUserIds: [user.id] });
     });
-    return (await this.orders.load(eq(orders.id, orderId)))[0];
+    await recordOfferOutcome(this.db, orderId, true);
+    return (await this.orders.load(eq(orders.id, orderId), 1, 'newest', true))[0];
   }
 
   /** The next sweep sends a new wave once no offer for the order is pending. */
   async decline(user: UserRow, offerId: string) {
-    const [mine] = await this.db.select({ id: dispatchOffers.id }).from(dispatchOffers).where(and(eq(dispatchOffers.id, offerId), eq(dispatchOffers.coderUserId, user.id)));
+    const [mine] = await this.db.select({ id: dispatchOffers.id, orderId: dispatchOffers.orderId }).from(dispatchOffers).where(and(eq(dispatchOffers.id, offerId), eq(dispatchOffers.coderUserId, user.id)));
     if (!mine) throw new NotFoundException({ message: 'Offer not found' });
     await this.db.update(dispatchOffers).set({ status: 'DECLINED' }).where(and(eq(dispatchOffers.id, offerId), eq(dispatchOffers.status, 'PENDING')));
+    await recordOfferOutcome(this.db, mine.orderId, false); // HON-77: card shown, job left
   }
 
   presence(user: UserRow): Presence {

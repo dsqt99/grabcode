@@ -31,6 +31,7 @@ import {
 } from '@grabcode/contracts/schemas';
 import type { z } from 'zod';
 import { DB, type Db } from '../db/client';
+import { requestOfferAid } from '../ai/offerAid';
 import { ledgerTxs, orderMessages, orderRepos, orders, outbox, repoCommits, users } from '../db/schema';
 import { balanceOf, postTx } from '../payments/ledger.db';
 import { escrowOf, releaseEntries } from '../payments/ledger';
@@ -71,6 +72,7 @@ export async function fundIfCovered(tx: Tx, row: Row) {
   const [next] = await tx.update(orders).set({ status: 'FUNDED', fundedAt: sql`now()`, updatedAt: sql`now()` }).where(eq(orders.id, row.id)).returning();
   await emit(tx, next, 'DRAFT');
   await dispatchEvent(tx, SUBJECTS.DISPATCH_REQUESTED, { orderId: row.id, wave: 0, coderUserIds: [] });
+  await requestOfferAid(tx, next); // HON-77: offer card + kickoff pack, queued once, never blocks dispatch
 }
 
 /**
@@ -395,7 +397,8 @@ export class OrdersService {
     await this.db.update(orders).set({ sandbox, updatedAt: sql`now()` }).where(eq(orders.id, orderId));
   }
 
-  async load(where: SQL | undefined, limit = 1, order: 'newest' | 'oldest' = 'newest'): Promise<OrderDto[]> {
+  /** `forCoder`: also fill offerCard (HON-77); every other reader (customer, admin) gets none. */
+  async load(where: SQL | undefined, limit = 1, order: 'newest' | 'oldest' = 'newest', forCoder = false): Promise<OrderDto[]> {
     const rows = await this.db
       .select({
         o: orders,
@@ -435,6 +438,7 @@ export class OrdersService {
       },
       fundedAt: o.fundedAt?.toISOString() ?? null,
       etaHours: o.etaHours,
+      offerCard: forCoder ? o.offerCard : null,
       customer: party(c),
       // rating stays null until customer reviews exist (S4), same as /v1/me.
       coder: k && { ...party(k), stats: { tier: k.tierOverride ?? coderTierFor(coderAccepted), completedOrders: coderAccepted, rating: null } },
