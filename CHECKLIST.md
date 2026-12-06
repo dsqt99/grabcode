@@ -326,3 +326,18 @@ Founder khen trang chủ hạt sáng nhưng phần bản phác "demo" không h�
 
 - [x] Hàng câu mẫu ở trang chủ không còn thanh cuộn ngang (founder góp ý 2/12/2026): máy tính xếp 2 x 2 bốn câu đầu; điện thoại và máy tính bảng vuốt ngang, ẩn thanh (`.no-scrollbar`)
 - [x] Bỏ ảnh bìa khỏi nền trang chủ (founder 2/12/2026: "lỗi quá"): nền chỉ còn navy `#070b43`, ánh sáng và lưới; hạt sáng vẫn dùng màu cyan/mint lấy từ ảnh. Xoá `apps/web/public/brand/`; bản gốc vẫn ở `assets/brand/anh-bia.jpg`
+
+## AI/LLM Đợt 1 phía khách (HON-76, founder duyệt 6/12/2026, chỉ model tự host) — A1 branch `feat/hon-76-a1-scope-fit`
+
+Ba PR nhỏ: A1 kiểm vừa sức và tách đơn (PR này), A4 báo cáo nghiệm thu, C1 chat có trợ lý. PR này cũng đặt nền dùng chung: bảng nhật ký `core.ai_calls`.
+
+- [x] Contract trước: `BriefScopeCheckSchema` (`fit` FIT/BIG/TOO_BIG, `note`, `outOfScopeParts` tối đa 5, `split` tối đa 3 đơn nối tiếp kèm mã gói, `decline` FULL_PRODUCT/PROHIBITED kèm hướng đi khác), `AiCallUsageSchema`; thêm vào `BriefJob`, `brief.generated`, `brief.failed`. Trần 2.990.000 đ ở API không đổi
+- [x] brief-worker hỏi `scopeCheck` trong cùng một lần gọi với đặc tả (không thêm job riêng; chưa cần `ai-worker` chung vì A1 chung prompt, chung model với bản đặc tả). `sanitizeScopeCheck` lọc lại bằng mã: `fit` sai = bỏ cả khối; câu nào nêu giá, tiền hay số ngày/giờ bị xoá (AI không được hứa giá, ngày); mã gói lạ = null; FIT không kèm tách đơn; từ chối cần đủ lời + hướng khác và ép FIT thành TOO_BIG. Khối hỏng chỉ mất phần kiểm, không mất đặc tả
+- [x] Chữ khách và câu trả lời nằm trong vùng `<customer_request>`/`<customer_answers>`; thẻ đóng vùng trong chữ khách bị gỡ (`fence`)
+- [x] Tắt/bật: `AI_SCOPE_CHECK=0` ở brief-worker = không hỏi, luồng cũ y nguyên. LLM lỗi = luồng cũ (đặc tả vẫn ra, không có thẻ)
+- [x] Nhật ký `core.ai_calls` (migration 0024): tác vụ, model, token vào/ra, độ trễ, ok/lỗi, `accepted` (null cho tới khi người dùng nhận hoặc bỏ gợi ý; A4 và C1 sẽ ghi). Worker gửi `usage` kèm kết quả, core-api ghi đúng một dòng cho mỗi kết quả được áp dụng; job đã huỷ hoặc sự kiện gửi lại không thêm dòng. Endpoint không trả token thì lưu null, không đoán
+- [x] Web: `ScopeCheckCard` ở trang chủ và `/order/new` (lời thường, tên gói chứ không có giá, câu "giá và ngày giao do bảng giá và quản trị viên quyết"); đi theo handoff và bản nháp đơn
+- [x] Test: zod, sanitize, ca injection (ký tự điều khiển, đóng vùng dữ liệu, lời hứa giá), LLM hỏng/tắt, nhật ký, contract
+- [ ] Chưa chạy với model thật (Qwen tự host) trong PR này: mới chạy với LLM giả. Cần đo trên staging: tỉ lệ FIT/BIG/TOO_BIG với 20 mô tả mẫu, `scopeCheck` có đủ khoá không, thời gian ra đặc tả tăng bao nhiêu, token mỗi lần
+- [ ] Ca PROHIBITED dựa vào model nhận ra; chưa có bộ lọc từ khoá bằng mã. Brief vẫn ra bình thường, chỉ có thẻ báo. Cần founder/Legal cho danh sách nội dung cấm chính thức
+- [ ] "Hoàn tác" về bản AI cũ chưa đổi thẻ vừa sức theo bản đó

@@ -243,3 +243,77 @@ test('HON-74: brief.generated with a malformed preview still parses (preview dro
   assert.equal(withoutBadPreview('garbage'), 'garbage');
   assert.equal(withoutBadPreview(null), null);
 });
+
+// ---- HON-76 A1: scope check + AI call log ----
+import { aiCalls } from '../db/schema';
+import { withoutBadScopeCheck } from './briefs.consumer';
+
+const SCOPE = {
+  fit: 'BIG' as const,
+  note: 'Yêu cầu hơi to cho một đơn.',
+  outOfScopeParts: ['Thanh toán thật'],
+  split: [{ title: 'Trang bán hàng', itemCode: 'DEMO_LANDING' as const, note: '' }],
+  decline: null,
+};
+const USAGE = { task: 'BRIEF' as const, model: 'qwen', promptTokens: 900, completionTokens: 1200, latencyMs: 41000 };
+
+test('scope check is stored with a READY job and read back; a job without one reads null', async () => {
+  const db = await testDb();
+  const svc = new BriefsService(db);
+  const a = await create(svc);
+  await svc.markReady(a.id, brief(), { scopeCheck: SCOPE });
+  assert.deepEqual((await svc.get(a.id))?.scopeCheck, SCOPE);
+  const b = await create(svc);
+  await svc.markReady(b.id, brief());
+  assert.equal((await svc.get(b.id))?.scopeCheck, null);
+  BriefJobSchema.parse(await svc.get(a.id));
+});
+
+test('a malformed scope check is dropped, the brief is still READY', async () => {
+  const db = await testDb();
+  const svc = new BriefsService(db);
+  const job = await create(svc);
+  await svc.markReady(job.id, brief(), { scopeCheck: { fit: 'HUGE', split: [] } });
+  const got = await svc.get(job.id);
+  assert.equal(got?.status, 'READY');
+  assert.equal(got?.scopeCheck, null);
+});
+
+test('consumer guard: bad scopeCheck becomes null, good or absent passes through untouched', () => {
+  const ev = (scopeCheck: unknown) => ({ data: { jobId: 'x', scopeCheck } });
+  assert.equal((withoutBadScopeCheck(ev({ fit: 'x' })) as { data: { scopeCheck: unknown } }).data.scopeCheck, null);
+  const good = ev(SCOPE);
+  assert.equal(withoutBadScopeCheck(good), good);
+  const none = { data: { jobId: 'x' } };
+  assert.equal(withoutBadScopeCheck(none), none);
+  assert.equal(withoutBadScopeCheck(null), null);
+});
+
+test('one ai_calls row per applied result: tokens, time and ok are kept; a redelivery or a cancelled job adds none', async () => {
+  const db = await testDb();
+  const svc = new BriefsService(db);
+  const job = await create(svc);
+  await svc.markReady(job.id, brief(), { usage: USAGE });
+  await svc.markReady(job.id, brief(), { usage: USAGE }); // redelivered
+  const rows = await db.select().from(aiCalls).where(eq(aiCalls.refId, job.id));
+  assert.equal(rows.length, 1);
+  assert.deepEqual([rows[0].task, rows[0].ok, rows[0].promptTokens, rows[0].completionTokens, rows[0].latencyMs, rows[0].accepted], ['BRIEF', true, 900, 1200, 41000, null]);
+
+  const gone = await create(svc);
+  await svc.cancel(gone.id);
+  await svc.markReady(gone.id, brief(), { usage: USAGE });
+  assert.equal((await db.select().from(aiCalls).where(eq(aiCalls.refId, gone.id))).length, 0);
+
+  const bad = await create(svc);
+  await svc.markFailed(bad.id, 'LLM 500', { ...USAGE, promptTokens: null, completionTokens: null });
+  const [f] = await db.select().from(aiCalls).where(eq(aiCalls.refId, bad.id));
+  assert.deepEqual([f.ok, f.error, f.promptTokens], [false, 'LLM 500', null]);
+});
+
+test('a worker that sends no usage (older worker) still works and logs nothing', async () => {
+  const db = await testDb();
+  const svc = new BriefsService(db);
+  const job = await create(svc);
+  await svc.markReady(job.id, brief());
+  assert.equal((await db.select().from(aiCalls).where(eq(aiCalls.refId, job.id))).length, 0);
+});

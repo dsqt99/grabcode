@@ -36,3 +36,10 @@ test('stored data is not trusted: a brief that fails the contract is dropped, ba
   assert.equal(h?.recommendation, null);
   assert.deepEqual(h?.questions, []);
 });
+
+test('HON-76: the fit check travels with the handoff; a bad or missing one is just null', () => {
+  const check = { fit: 'BIG', note: 'Hơi to.', outOfScopeParts: [], split: [], decline: null };
+  assert.equal(parseHandoff(stored({ scopeCheck: check }), PROMPT)?.scopeCheck?.fit, 'BIG');
+  assert.equal(parseHandoff(stored({ scopeCheck: { fit: 'HUGE' } }), PROMPT)?.scopeCheck, null);
+  assert.equal(parseHandoff(stored(), PROMPT)?.scopeCheck, null);
+});

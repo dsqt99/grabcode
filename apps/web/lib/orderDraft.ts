@@ -1,6 +1,7 @@
 import type { AIBrief } from '@grabcode/contracts';
-import { AIBriefSchema, BriefRecommendationSchema, type BriefQuestion, type BriefRecommendation } from '@grabcode/contracts/schemas';
+import { AIBriefSchema, BriefRecommendationSchema, type BriefQuestion, type BriefRecommendation, type BriefScopeCheck } from '@grabcode/contracts/schemas';
 import { usableQuestions } from './briefQuestions';
+import { usableScopeCheck } from './scopeCheck';
 import { isMenuItem, type MenuItemCode } from './pricing';
 
 // What the customer typed and edited on /order/new, kept for this tab so a reload or a failed AI call never
@@ -28,6 +29,8 @@ export interface OrderDraft {
   rec: BriefRecommendation | null;
   /** Questions the customer has not answered or skipped yet (HON-69 R2). */
   questions: BriefQuestion[];
+  /** The fit check of the spec on screen (HON-76 A1); drafts saved before it have none. */
+  scopeCheck?: BriefScopeCheck | null;
 }
 
 // Re-validated: the saved shape may predate a deploy.
@@ -51,6 +54,7 @@ export function loadDraft(seed: string): OrderDraft | null {
       // Drafts saved before HON-69 have neither field.
       rec: BriefRecommendationSchema.safeParse(d.rec).data ?? null,
       questions: usableQuestions(d.questions),
+      scopeCheck: usableScopeCheck(d.scopeCheck),
     };
   } catch {
     return null; // storage blocked or corrupt JSON: start fresh

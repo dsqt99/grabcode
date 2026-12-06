@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AIBriefSchema, BriefAnswerSchema, BriefPreviewSchema, BriefQuestionSchema, BriefRecommendationSchema, BriefStageSchema, MAX_BRIEF_QUESTIONS, OrderTierSchema, QaResultSchema } from './brief';
+import { AIBriefSchema, AiCallUsageSchema, BriefScopeCheckSchema, BriefAnswerSchema, BriefPreviewSchema, BriefQuestionSchema, BriefRecommendationSchema, BriefStageSchema, MAX_BRIEF_QUESTIONS, OrderTierSchema, QaResultSchema } from './brief';
 import { OrderStatusSchema, type OrderStatus } from './order';
 import { OrderIdSchema } from './repo';
 
@@ -73,12 +73,16 @@ export const BriefGeneratedEventSchema = envelope(
     questions: z.array(BriefQuestionSchema).max(MAX_BRIEF_QUESTIONS).optional(),
     /** HON-67 home: content of the clickable sketch, already checked by the worker; null/absent = none. */
     preview: BriefPreviewSchema.nullish(),
+    /** HON-76 A1: fit check, already cleaned by the worker; null/absent = not asked or unusable. */
+    scopeCheck: BriefScopeCheckSchema.nullish(),
+    /** HON-76: cost of the LLM call, for core.ai_calls. */
+    usage: AiCallUsageSchema.nullish(),
   }),
 );
 
 export const BriefFailedEventSchema = envelope(
   SUBJECTS.BRIEF_FAILED,
-  z.object({ jobId: z.string().uuid(), error: z.string(), retryable: z.boolean() }),
+  z.object({ jobId: z.string().uuid(), error: z.string(), retryable: z.boolean(), usage: AiCallUsageSchema.nullish() }),
 );
 
 /** HON-69 R4: brief-worker reached this step of the real LLM output. Only sent when the endpoint streams. */

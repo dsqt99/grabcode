@@ -4,6 +4,7 @@ import {
   BriefFailedEventSchema,
   BriefGeneratedEventSchema,
   BriefPreviewSchema,
+  BriefScopeCheckSchema,
   BriefProgressEventSchema,
   STREAM_NAME,
   STREAM_SUBJECTS,
@@ -21,6 +22,15 @@ export function withoutBadPreview(body: unknown): unknown {
   const data = (body as { data?: Record<string, unknown> } | null)?.data;
   if (!data || typeof data !== 'object' || data.preview == null || BriefPreviewSchema.safeParse(data.preview).success) return body;
   return { ...(body as object), data: { ...data, preview: null } };
+}
+
+/**
+ * Same for the fit check (HON-76 A1): a malformed one costs only the check, never the brief.
+ */
+export function withoutBadScopeCheck(body: unknown): unknown {
+  const data = (body as { data?: Record<string, unknown> } | null)?.data;
+  if (!data || typeof data !== 'object' || data.scopeCheck == null || BriefScopeCheckSchema.safeParse(data.scopeCheck).success) return body;
+  return { ...(body as object), data: { ...data, scopeCheck: null } };
 }
 
 /** Applies brief-worker results (brief.generated / brief.failed) back to Postgres. */
@@ -57,14 +67,14 @@ export class BriefResultsConsumer implements OnApplicationBootstrap, OnApplicati
       try {
         const body = m.json<unknown>();
         if (m.subject === SUBJECTS.BRIEF_GENERATED) {
-          const e = BriefGeneratedEventSchema.parse(withoutBadPreview(body));
+          const e = BriefGeneratedEventSchema.parse(withoutBadScopeCheck(withoutBadPreview(body)));
           await this.briefs.markReady(e.data.jobId, e.data.brief, e.data);
         } else if (m.subject === SUBJECTS.BRIEF_PROGRESS) {
           const e = BriefProgressEventSchema.parse(body);
           await this.briefs.markStage(e.data.jobId, e.data.stage);
         } else {
           const e = BriefFailedEventSchema.parse(body);
-          await this.briefs.markFailed(e.data.jobId, e.data.error);
+          await this.briefs.markFailed(e.data.jobId, e.data.error, e.data.usage);
         }
         m.ack();
       } catch (err) {

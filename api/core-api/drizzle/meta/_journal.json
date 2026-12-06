@@ -169,6 +169,13 @@
       "when": 1796129870631,
       "tag": "0023_hon74_brief_preview",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796216270631,
+      "tag": "0024_hon76_scope_check_ai_calls",
+      "breakpoints": true
     }
   ]
 }

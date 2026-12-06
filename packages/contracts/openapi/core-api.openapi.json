@@ -4765,6 +4765,126 @@
               }
             ]
           },
+          "scopeCheck": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "fit": {
+                    "type": "string",
+                    "enum": [
+                      "FIT",
+                      "BIG",
+                      "TOO_BIG"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "outOfScopeParts": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    }
+                  },
+                  "split": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "itemCode": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "DEMO_LANDING",
+                                "DEMO_SHOP",
+                                "DEMO_CHATBOT",
+                                "DEMO_SHEETS_SYNC",
+                                "DEMO_BOOKING",
+                                "APP_CHECKUP",
+                                "DEMO_AI_DOCS",
+                                "DEMO_APP_FLOW"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 160
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "itemCode",
+                        "note"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "decline": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "FULL_PRODUCT",
+                              "PROHIBITED"
+                            ]
+                          },
+                          "message": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "alternative": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "message",
+                          "alternative"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "fit",
+                  "note",
+                  "outOfScopeParts",
+                  "split",
+                  "decline"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "stage": {
             "anyOf": [
               {

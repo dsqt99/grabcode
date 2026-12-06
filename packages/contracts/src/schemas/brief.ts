@@ -85,6 +85,49 @@ export const BriefRecommendationSchema = z.object({
 });
 
 /**
+ * HON-76 A1: does the request fit ONE order of the marketplace (a short demo, under MAX_ORDER_VND)? The AI only advises:
+ * the price and the delivery date still come from the price list and the admin, and nothing here changes an order.
+ * FIT = fits one pack; BIG = a bit big (cut something or split); TOO_BIG = too big for one order.
+ */
+export const SCOPE_FITS = ['FIT', 'BIG', 'TOO_BIG'] as const;
+export const ScopeFitSchema = z.enum(SCOPE_FITS);
+export const SCOPE_SPLIT_MAX = 3;
+export const SCOPE_PARTS_MAX = 5;
+/** FULL_PRODUCT = wants a finished product, not a demo; PROHIBITED = content the marketplace does not take. */
+export const SCOPE_DECLINE_KINDS = ['FULL_PRODUCT', 'PROHIBITED'] as const;
+export const BriefScopeCheckSchema = z.object({
+  fit: ScopeFitSchema,
+  /** One plain sentence. Never a price, an amount of money or a delivery time (the worker drops such a sentence). */
+  note: z.string().trim().max(300),
+  /** Parts of the request a demo does not cover. */
+  outOfScopeParts: z.array(z.string().trim().min(1).max(160)).max(SCOPE_PARTS_MAX),
+  /** Follow-up orders, in order, each with the pack that suits it. At most SCOPE_SPLIT_MAX. Empty when fit = FIT. */
+  split: z
+    .array(z.object({ title: z.string().trim().min(1).max(80), itemCode: MenuItemCodeSchema.nullable(), note: z.string().trim().max(160) }))
+    .max(SCOPE_SPLIT_MAX),
+  /** A polite refusal with another way forward; null when the request can be taken (possibly after cutting or splitting). */
+  decline: z.object({ kind: z.enum(SCOPE_DECLINE_KINDS), message: z.string().trim().min(1).max(300), alternative: z.string().trim().min(1).max(300) }).nullable(),
+});
+
+/**
+ * HON-76: what one AI call cost, reported by the worker next to its result. core-api writes one row of core.ai_calls per
+ * call (task, model, tokens, time) so cost and quality can be measured; tokens are absent when the endpoint sent no usage.
+ */
+export const AI_TASKS = ['BRIEF', 'ACCEPTANCE_REPORT', 'CHAT_ASSIST'] as const;
+export const AiTaskSchema = z.enum(AI_TASKS);
+export const AiCallUsageSchema = z.object({
+  task: AiTaskSchema,
+  model: z.string().nullable(),
+  promptTokens: z.number().int().min(0).nullable(),
+  completionTokens: z.number().int().min(0).nullable(),
+  latencyMs: z.number().int().min(0),
+});
+export type AiTask = z.infer<typeof AiTaskSchema>;
+export type AiCallUsage = z.infer<typeof AiCallUsageSchema>;
+export type BriefScopeCheck = z.infer<typeof BriefScopeCheckSchema>;
+export type ScopeFit = z.infer<typeof ScopeFitSchema>;
+
+/**
  * HON-67 home: content for the clickable sketch of the customer's own product that the home page draws as soon as the
  * AI has read their request ("lời bạn kể thành sản phẩm"). The AI writes it from the request and may invent names and
  * prices; the page says so. It is an illustration for the customer only: it is never part of the order or the spec.
@@ -148,6 +191,8 @@ export const BriefJobSchema = z.object({
   questions: z.array(BriefQuestionSchema).max(MAX_BRIEF_QUESTIONS).optional(),
   /** HON-67 home: content of the clickable sketch. Absent on older jobs and when the AI gave none (the web then draws it from the brief). */
   preview: BriefPreviewSchema.nullish(),
+  /** HON-76 A1: does the request fit one order. Absent on older jobs and when the check is off or failed (clients show nothing). */
+  scopeCheck: BriefScopeCheckSchema.nullish(),
   /** Step the AI is on while PENDING; null/absent = not reported. */
   stage: BriefStageSchema.nullish(),
   error: z.string().nullable(),

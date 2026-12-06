@@ -18,7 +18,7 @@ import { generate, isRetryable, llmEnv, NonRetryable, type LlmConfig } from './l
 
 const { baseUrl: BASE_URL, model: MODEL, apiKey: API_KEY, configured: LLM_CONFIGURED } = llmEnv(process.env);
 /** HON-69 R4: ask the endpoint to stream so real steps can be reported. LLM_STREAM=0 keeps the old single call. */
-const CFG: LlmConfig = { baseUrl: BASE_URL, model: MODEL, apiKey: API_KEY, stream: process.env.LLM_STREAM !== '0', timeoutMs: 150_000 }; // below ack_wait: no redelivery mid-call
+const CFG: LlmConfig = { baseUrl: BASE_URL, model: MODEL, apiKey: API_KEY, stream: process.env.LLM_STREAM !== '0', timeoutMs: 150_000, scopeCheck: process.env.AI_SCOPE_CHECK !== '0' }; // AI_SCOPE_CHECK=0 turns the fit check off (HON-76 A1) // below ack_wait: no redelivery mid-call
 const DURABLE = 'brief-worker';
 const MAX_DELIVER = 5;
 
@@ -54,6 +54,7 @@ async function handle(m: JsMsg) {
   if (seen) return m.ack();
 
   const { jobId } = event.data;
+  const started = Date.now();
   try {
     if (!LLM_CONFIGURED) throw new NonRetryable('AI brief chưa được cấu hình: thiếu LLM_API_KEY');
     // Only steps beyond the last one reported are sent (never backwards); a failed publish must not fail the brief.
@@ -64,10 +65,10 @@ async function handle(m: JsMsg) {
       const e: BriefProgressEvent = { event_id: randomUUID(), type: SUBJECTS.BRIEF_PROGRESS, occurred_at: new Date().toISOString(), data: { jobId, stage } };
       void js.publish(SUBJECTS.BRIEF_PROGRESS, JSON.stringify(e), { msgID: `${event.event_id}:${stage}` }).catch(() => {});
     };
-    const { brief, model, recommendation, questions, preview } = await generate(CFG, event.data, onStage);
+    const { brief, model, recommendation, questions, preview, scopeCheck, usage } = await generate(CFG, event.data, onStage);
     await publish(
       SUBJECTS.BRIEF_GENERATED,
-      { event_id: randomUUID(), type: SUBJECTS.BRIEF_GENERATED, occurred_at: new Date().toISOString(), data: { jobId, brief, model, recommendation, questions, preview } },
+      { event_id: randomUUID(), type: SUBJECTS.BRIEF_GENERATED, occurred_at: new Date().toISOString(), data: { jobId, brief, model, recommendation, questions, preview, scopeCheck, usage } },
       `${event.event_id}:result`, // stable id: a crash-and-redeliver publishes a JetStream-deduped copy
     );
     console.log(`brief ready job=${jobId} model=${model}`);
@@ -85,7 +86,7 @@ async function handle(m: JsMsg) {
         event_id: randomUUID(),
         type: SUBJECTS.BRIEF_FAILED,
         occurred_at: new Date().toISOString(),
-        data: { jobId, error: err instanceof Error ? err.message : String(err), retryable },
+        data: { jobId, error: err instanceof Error ? err.message : String(err), retryable, usage: !LLM_CONFIGURED ? null : { task: 'BRIEF', model: MODEL, promptTokens: null, completionTokens: null, latencyMs: Date.now() - started } },
       },
       `${event.event_id}:result`,
     );
@@ -96,7 +97,7 @@ async function handle(m: JsMsg) {
 
 const messages = await (await js.consumers.get(STREAM_NAME, DURABLE)).consume();
 for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => void messages.close());
-console.log(`brief-worker started (model=${MODEL}, endpoint=${new URL(BASE_URL).host}${LLM_CONFIGURED ? '' : ', LLM_API_KEY missing: every brief will fail'})`);
+console.log(`brief-worker started (model=${MODEL}, endpoint=${new URL(BASE_URL).host}${CFG.scopeCheck ? ', scope check on' : ', scope check off'}${LLM_CONFIGURED ? '' : ', LLM_API_KEY missing: every brief will fail'})`);
 for await (const m of messages) {
   await handle(m).catch((err) => {
     console.error('handler crashed', err);

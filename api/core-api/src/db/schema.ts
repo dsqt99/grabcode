@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, bigserial, boolean, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { AIBrief } from '@grabcode/contracts';
-import { BRIEF_STAGES, type BriefAnswer, type BriefPreview, type BriefQuestion, type CoderProfileDetails, type NotificationPrefs, type RefundAccount, type Sandbox } from '@grabcode/contracts/schemas';
+import { AI_TASKS, BRIEF_STAGES, type AiTask, type BriefAnswer, type BriefPreview, type BriefScopeCheck, type BriefQuestion, type CoderProfileDetails, type NotificationPrefs, type RefundAccount, type Sandbox } from '@grabcode/contracts/schemas';
 
 export const core = pgSchema('core');
 
@@ -22,9 +22,32 @@ export const briefJobs = core.table('brief_jobs', {
   stage: text('stage', { enum: BRIEF_STAGES }),
   // HON-67 home: content of the clickable sketch, checked again on write; null on older jobs and when the AI gave none.
   preview: jsonb('preview').$type<BriefPreview>(),
+  // HON-76 A1: fit check, checked again on write; null on older jobs, when the check is off and when the AI gave none.
+  scopeCheck: jsonb('scope_check').$type<BriefScopeCheck>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// HON-76: one row per AI call (any task), to measure cost and quality. `accepted` is null until the person it was shown
+// to takes or leaves the suggestion; tasks that have nothing to accept (the brief) leave it null.
+export const aiCalls = core.table(
+  'ai_calls',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    task: text('task', { enum: AI_TASKS }).notNull().$type<AiTask>(),
+    model: text('model'),
+    /** What the call was about (brief job id, order id, message id): free text, no foreign key, so a log row outlives its subject. */
+    refId: text('ref_id'),
+    ok: boolean('ok').notNull(),
+    error: text('error'),
+    promptTokens: integer('prompt_tokens'),
+    completionTokens: integer('completion_tokens'),
+    latencyMs: integer('latency_ms').notNull(),
+    accepted: boolean('accepted'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('ai_calls_task_created_idx').on(t.task, t.createdAt)],
+);
 
 // Transactional outbox: written in the same tx as the business row, drained by workers/outbox-relay.
 export const outbox = core.table('outbox', {
