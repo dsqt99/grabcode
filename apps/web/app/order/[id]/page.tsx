@@ -472,6 +472,7 @@ export default function OrderPage() {
         return reviewing ? (
           <SubmittedMilestone
             milestone={reviewing}
+            criteria={order.brief.acceptanceCriteria}
             onReview={(mid, approve) => openSheet({ kind: approve ? 'approve' : 'reject', milestoneId: mid })}
             amountOf={amountOf}
             paysOnApproval={(mid) => paysOnApproval(order, mid)}

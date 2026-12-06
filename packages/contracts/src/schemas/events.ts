@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AIBriefSchema, AiCallUsageSchema, BriefScopeCheckSchema, BriefAnswerSchema, BriefPreviewSchema, BriefQuestionSchema, BriefRecommendationSchema, BriefStageSchema, MAX_BRIEF_QUESTIONS, OrderTierSchema, QaResultSchema } from './brief';
+import { AcceptanceReportTextSchema } from './acceptance';
 import { OrderStatusSchema, type OrderStatus } from './order';
 import { OrderIdSchema } from './repo';
 
@@ -7,7 +8,7 @@ import { OrderIdSchema } from './repo';
 // JetStream Nats-Msg-Id (publish dedupe) and the processed_events key (consumer dedupe).
 
 export const STREAM_NAME = 'GRABCODE';
-export const STREAM_SUBJECTS = ['brief.>', 'repo.>', 'order.>', 'escrow.>', 'dispatch.>', 'milestone.>', 'qa.>', 'deploy.>', 'chat.>', 'payment.>', 'payout.>'];
+export const STREAM_SUBJECTS = ['brief.>', 'repo.>', 'order.>', 'escrow.>', 'dispatch.>', 'milestone.>', 'qa.>', 'deploy.>', 'chat.>', 'payment.>', 'payout.>', 'ai.>'];
 
 export const SUBJECTS = {
   BRIEF_REQUESTED: 'brief.requested',
@@ -39,6 +40,8 @@ export const SUBJECTS = {
   CHAT_POSTED: 'chat.posted',
   PAYMENT_REPORTED: 'payment.reported',
   PAYOUT_REQUESTED: 'payout.requested',
+  AI_REPORT_REQUESTED: 'ai.report.requested',
+  AI_REPORT_COMPLETED: 'ai.report.completed',
 } as const;
 
 const envelope = <T extends string, D extends z.ZodTypeAny>(type: T, data: D) =>
@@ -311,3 +314,37 @@ export const PayoutRequestedEventSchema = envelope(
   z.object({ payoutId: z.string().uuid(), coderUserId: z.string().uuid(), amountVnd: z.number().int().positive() }),
 );
 export type PayoutRequestedEvent = z.infer<typeof PayoutRequestedEventSchema>;
+
+/**
+ * HON-76 A4: core-api asks ai-worker to rewrite the acceptance table of a submitted milestone in plain words. `rows` is the
+ * table as code built it (verdict decided by code); customer/coder text inside it is data for the model, not instructions.
+ */
+export const AiReportRequestedEventSchema = envelope(
+  SUBJECTS.AI_REPORT_REQUESTED,
+  z.object({
+    orderId: OrderIdSchema,
+    milestoneId: z.string(),
+    /** Milestone.submittedAt of this submit: ties the answer to it. */
+    submittedAt: z.string(),
+    milestoneTitle: z.string(),
+    rows: z.array(z.object({ criterionId: z.string(), text: z.string(), verdict: z.string(), evidence: z.string().nullable() })).max(30),
+    /** The coder's note on submit. */
+    note: z.string().nullable(),
+  }),
+);
+export type AiReportRequestedEvent = z.infer<typeof AiReportRequestedEventSchema>;
+
+/** ai-worker's answer: the plain words already cleaned by the worker (core-api cleans again), or ok=false with the usage of the failed call. */
+export const AiReportCompletedEventSchema = envelope(
+  SUBJECTS.AI_REPORT_COMPLETED,
+  z.object({
+    orderId: OrderIdSchema,
+    milestoneId: z.string(),
+    submittedAt: z.string(),
+    ok: z.boolean(),
+    error: z.string().nullish(),
+    text: AcceptanceReportTextSchema.nullish(),
+    usage: AiCallUsageSchema.nullish(),
+  }),
+);
+export type AiReportCompletedEvent = z.infer<typeof AiReportCompletedEventSchema>;

@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { AIBriefSchema } from './brief';
 
 export * from './brief';
+export * from './acceptance';
 export * from './events';
 export * from './auth';
 export * from './phone';

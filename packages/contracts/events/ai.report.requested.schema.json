@@ -1,0 +1,86 @@
+{
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "const": "ai.report.requested"
+    },
+    "occurred_at": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9-]{1,40}$"
+        },
+        "milestoneId": {
+          "type": "string"
+        },
+        "submittedAt": {
+          "type": "string"
+        },
+        "milestoneTitle": {
+          "type": "string"
+        },
+        "rows": {
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "criterionId": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "verdict": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "criterionId",
+              "text",
+              "verdict",
+              "evidence"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "orderId",
+        "milestoneId",
+        "submittedAt",
+        "milestoneTitle",
+        "rows",
+        "note"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "event_id",
+    "type",
+    "occurred_at",
+    "data"
+  ],
+  "additionalProperties": false
+}

@@ -78,6 +78,8 @@ export interface HandIn {
   deliveryUrl?: string;
   commitHash?: string;
   note?: string;
+  /** Per acceptance criterion: what the coder says he did and the proof (HON-76 A4). */
+  claims?: { criterionId: string; status: 'MET' | 'PARTIAL' | 'NOT_MET'; evidence?: string }[];
 }
 const transition = (id: string, status: OrderStatus) => api<OrderDto>(`${orderPath(id)}/transitions`, { status });
 
