@@ -19,7 +19,7 @@ import SandboxFrame from '../../../components/SandboxFrame';
 import StatusChip, { TONE_BORDER } from '../../../components/StatusChip';
 import StickyActionBar from '../../../components/StickyActionBar';
 import SupportContact from '../../../components/SupportContact';
-import { getMessages, getOrder, getOrderRepo, handoverRepo, onHint, ordersApiEnabled, sendMessage, reviewMilestone, transitionOrder } from '../../../lib/api';
+import { assistCall, getMessages, getOrder, getOrderRepo, handoverRepo, onHint, ordersApiEnabled, sendMessage, reviewMilestone, transitionOrder } from '../../../lib/api';
 import { milestoneAmount, paysOnApproval, statusInput, statusView } from '../../../lib/orderStatus';
 import { ORDERS_KEY, loadChat, loadOrder, saveChat, saveOrder } from '../../../lib/orderStore';
 import { progressPercent } from '../../../lib/orderView';
@@ -616,7 +616,7 @@ export default function OrderPage() {
               </section>
             )}
             <div className="order-5">
-              <OrderChatBox messages={chat} onSend={sendChat} coderName={order.assignedCoder?.name} />
+              <OrderChatBox messages={chat} onSend={sendChat} coderName={order.assignedCoder?.name} {...(ordersApiEnabled && order.assignedCoder ? { orderId: order.id, assistCall } : {})} />
             </div>
           </div>
 

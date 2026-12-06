@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AIBriefSchema, AiCallUsageSchema, BriefScopeCheckSchema, BriefAnswerSchema, BriefPreviewSchema, BriefQuestionSchema, BriefRecommendationSchema, BriefStageSchema, MAX_BRIEF_QUESTIONS, OrderTierSchema, QaResultSchema } from './brief';
 import { AcceptanceReportTextSchema } from './acceptance';
+import { AssistKindSchema, AssistResultSchema, CONTACT_KINDS } from './assist';
 import { OrderStatusSchema, type OrderStatus } from './order';
 import { OrderIdSchema } from './repo';
 import { KickoffPackSchema, OfferCardSchema } from './offerAid';
@@ -46,6 +47,9 @@ export const SUBJECTS = {
   OFFER_AID_REQUESTED: 'offer.aid.requested',
   OFFER_AID_GENERATED: 'offer.aid.generated',
   OFFER_AID_FAILED: 'offer.aid.failed',
+  AI_CHAT_REQUESTED: 'ai.chat.requested',
+  AI_CHAT_COMPLETED: 'ai.chat.completed',
+  CHAT_FLAGGED: 'chat.flagged',
 } as const;
 
 const envelope = <T extends string, D extends z.ZodTypeAny>(type: T, data: D) =>
@@ -387,3 +391,52 @@ export const OfferAidFailedEventSchema = envelope(
 export type OfferAidRequestedEvent = z.infer<typeof OfferAidRequestedEventSchema>;
 export type OfferAidGeneratedEvent = z.infer<typeof OfferAidGeneratedEventSchema>;
 export type OfferAidFailedEvent = z.infer<typeof OfferAidFailedEventSchema>;
+
+/**
+ * HON-76 C1: core-api asks ai-worker for one chat suggestion. `text` = the draft to rewrite, or the customer message to judge.
+ * Everything inside (text, recent, spec) is data for the model, not instructions.
+ */
+export const AiChatRequestedEventSchema = envelope(
+  SUBJECTS.AI_CHAT_REQUESTED,
+  z.object({
+    jobId: z.string().uuid(),
+    orderId: OrderIdSchema,
+    kind: AssistKindSchema,
+    /** Who is asking / who wrote the message: decides the direction of a rewrite (customer -> technical, coder -> plain). */
+    role: z.enum(['CUSTOMER', 'CODER']),
+    text: z.string().max(2000).nullable(),
+    /** Latest messages of the thread, oldest first. */
+    recent: z.array(z.object({ role: z.enum(['CUSTOMER', 'CODER', 'SYSTEM']), text: z.string().max(2000) })).max(30),
+    spec: z.object({ title: z.string(), scopeSummary: z.string(), inScope: z.array(z.string()).max(30), outOfScope: z.array(z.string()).max(30), criteria: z.array(z.string()).max(30) }),
+  }),
+);
+export type AiChatRequestedEvent = z.infer<typeof AiChatRequestedEventSchema>;
+
+export const AiChatCompletedEventSchema = envelope(
+  SUBJECTS.AI_CHAT_COMPLETED,
+  z.object({
+    jobId: z.string().uuid(),
+    orderId: OrderIdSchema,
+    ok: z.boolean(),
+    error: z.string().nullish(),
+    /** Already cleaned by the worker; core-api cleans again. */
+    result: AssistResultSchema.nullish(),
+    usage: AiCallUsageSchema.nullish(),
+  }),
+);
+export type AiChatCompletedEvent = z.infer<typeof AiChatCompletedEventSchema>;
+
+/**
+ * A chat message seems to hold a phone number, Zalo or a private bank transfer. Notifier tells the admin group; the message
+ * itself is NOT in the event (the admin reads the order chat in the admin portal).
+ */
+export const ChatFlaggedEventSchema = envelope(
+  SUBJECTS.CHAT_FLAGGED,
+  z.object({
+    orderId: z.string(),
+    senderRole: z.enum(['CUSTOMER', 'CODER']),
+    senderName: z.string(),
+    kinds: z.array(z.enum(CONTACT_KINDS)).min(1),
+  }),
+);
+export type ChatFlaggedEvent = z.infer<typeof ChatFlaggedEventSchema>;

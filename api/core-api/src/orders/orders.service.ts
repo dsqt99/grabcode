@@ -7,6 +7,7 @@ import {
   SUBJECTS,
   buildAcceptanceRows,
   cleanReportText,
+  detectContactLeak,
   coderTierFor,
   MAX_ORDER_VND,
   estimateOrder,
@@ -30,6 +31,7 @@ import {
   type OrderEvent,
   type OrderStatus,
   type ChatMessage,
+  type ChatFlaggedEvent,
   type ChatPostedEvent,
   type RefundAccount,
 } from '@grabcode/contracts/schemas';
@@ -37,6 +39,7 @@ import type { z } from 'zod';
 import { DB, type Db } from '../db/client';
 import { markLatestAiCallAccepted, recordAiCall } from '../ai/aiCalls';
 import { requestOfferAid } from '../ai/offerAid';
+import { queueScopeFlag } from './assist.service';
 import { ledgerTxs, orderMessages, orderRepos, orders, outbox, repoCommits, users } from '../db/schema';
 import { balanceOf, postTx } from '../payments/ledger.db';
 import { escrowOf, releaseEntries } from '../payments/ledger';
@@ -247,6 +250,19 @@ export class OrdersService {
         data: { orderId: id, senderName: user.name, ...to, preview: text.slice(0, 120) },
       };
       if (to.toCustomerUserId || to.toCoderUserId) await tx.insert(outbox).values({ eventId: event.event_id, subject: event.type, payload: event });
+      // HON-76 C1. A phone number, Zalo or a private transfer only tells an admin (plain code, the message is never blocked).
+      const kinds = process.env.CHAT_CONTACT_ALERT === '0' ? [] : detectContactLeak(text);
+      if (kinds.length) {
+        const flagged: ChatFlaggedEvent = {
+          event_id: randomUUID(),
+          type: SUBJECTS.CHAT_FLAGGED,
+          occurred_at: new Date().toISOString(),
+          data: { orderId: id, senderRole: user.id === row.customerUserId ? 'CUSTOMER' : 'CODER', senderName: user.name, kinds },
+        };
+        await tx.insert(outbox).values({ eventId: flagged.event_id, subject: flagged.type, payload: flagged });
+      }
+      // A customer message that may ask for more than the spec is checked by the assistant, later and apart from this request.
+      if (user.id === row.customerUserId) await queueScopeFlag(tx, row, m.id, text);
       return m;
     });
     return chatOf(row, m, user.name);

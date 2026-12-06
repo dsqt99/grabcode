@@ -1,6 +1,7 @@
 import { onRealtimeHint, type AIBrief } from '@grabcode/contracts';
 import type { BriefAnswer, BriefJob, BriefPreview, BriefQuestion, BriefRecommendation, BriefScopeCheck, BriefStage, ChatList, ChatMessage, OrderCreate, OrderDto, OrderList, OrderRepo, OrderStatus, PaymentInstructions, RealtimeHint, RefundAccount, RefundAccountResponse } from '@grabcode/contracts/schemas';
 
+import type { AssistCall } from '@grabcode/auth-ui';
 import { usableScopeCheck } from './scopeCheck';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -113,3 +114,7 @@ export const sendMessage = (id: string, text: string) =>
   api<ChatMessage>(`/v1/orders/${encodeURIComponent(id)}/messages`, { method: 'POST', body: JSON.stringify({ text }) });
 /** Hints pushed to the signed-in user (no-op in mock mode). */
 export const onHint = (fn: (h: RealtimeHint) => void) => (API_URL ? onRealtimeHint(API_URL, fn) : () => {});
+
+/** Chat assistant (HON-76 C1): suggestions only, nothing is sent for the customer. */
+export const assistCall: AssistCall = <T,>(method: 'GET' | 'POST', path: string, body?: unknown) =>
+  api<T>(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

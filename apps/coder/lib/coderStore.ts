@@ -69,6 +69,8 @@ async function api<T>(path: string, body?: unknown, method = body === undefined 
   if (!res.ok) throw Object.assign(new Error(`core-api ${res.status}`), { status: res.status });
   return res.status === 204 ? (undefined as T) : res.json();
 }
+/** Chat assistant (HON-76 C1): suggestions only. */
+export const assistCall = <T,>(method: 'GET' | 'POST', path: string, body?: unknown) => api<T>(path, body, method);
 const orderPath = (id: string) => `/v1/orders/${encodeURIComponent(id)}`;
 /** Job board: paid orders nobody took yet (API mode only). */
 export const listJobs = async () => (await api<JobList>('/v1/jobs')).jobs;

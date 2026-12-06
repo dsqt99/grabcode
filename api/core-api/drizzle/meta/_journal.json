@@ -183,6 +183,13 @@
       "when": 1796574934084,
       "tag": "0025_hon77_offer_aid",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796661407210,
+      "tag": "0026_hon76_c1_assist_jobs",
+      "breakpoints": true
     }
   ]
 }

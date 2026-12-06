@@ -4,6 +4,7 @@ import { AIBriefSchema } from './brief';
 
 export * from './brief';
 export * from './acceptance';
+export * from './assist';
 export * from './events';
 export * from './auth';
 export * from './phone';
