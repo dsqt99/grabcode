@@ -355,3 +355,18 @@ Ba PR nhỏ: A1 kiểm vừa sức và tách đơn (PR này), A4 báo cáo nghi�
 - [ ] Chưa chạy với model thật (Qwen tự host): mới chạy với LLM giả. Cần đo trên staging: câu AI có bám lời khai không, bao nhiêu % bị bộ lọc cắt, token và thời gian mỗi lần
 - [ ] Chưa dùng trình duyệt tự động nên chưa ai thật sự mở sản phẩm; chưa có QA theo từng tiêu chí (phiên bản sau)
 - [ ] Cần thêm dịch vụ `ai-worker` vào chỗ chạy staging/prod (đã thêm vào `infra/deploy/docker-compose.prod.yml`; founder chạy deploy)
+
+## AI/LLM Đợt 1 phía khách: C1 chat có trợ lý (HON-76) — branch `feat/hon-76-c1-chat-assist` (xếp trên A4)
+
+- [x] Contract trước: `packages/contracts/src/schemas/assist.ts` (`AssistCreate`, `AssistJob`, `ScopeFlag`, bộ lọc `cleanAssistResult`, `detectContactLeak`), sự kiện `ai.chat.requested`, `ai.chat.completed`, `chat.flagged`, 4 endpoint `/v1/orders/{id}/assist...`, bảng `core.ai_assist_jobs` (migration 0025)
+- [x] Gợi ý viết lại (khách → freelancer rõ ràng; freelancer → khách bằng lời thường) và tóm tắt chat: người gửi bấm, thấy gợi ý, tự quyết "Dùng bản này" (chỉ điền vào ô gõ, KHÔNG tự gửi) hoặc "Giữ tin của tôi". Chỉ người hỏi đọc được kết quả
+- [x] Cờ "có vẻ ngoài phạm vi": khi khách gửi tin, core-api xếp một việc cho ai-worker (không chặn tin, không gọi LLM trong request). Cả hai bên thấy cờ dưới tin đó; khách có nút "Tạo đơn bổ sung" mở `/order/new?prompt=...` ở tab mới (chỉ gợi ý, không tự tạo đơn) và "Bỏ qua"
+- [x] Bộ lọc kết quả AI (chạy ở worker và chạy lại ở core-api): viết lại KHÔNG được thêm con số, link hay thông tin liên hệ mà bản nháp không có; tóm tắt bỏ ý có link hoặc SĐT; cờ không có lý do hoặc lý do là link thì bỏ. Sai thì không hiện gợi ý, chat chạy như cũ
+- [x] Chữ trong tin nhắn, bản nháp và đặc tả vào vùng `<chat_data>` / `<spec_data>` (dữ liệu, không phải chỉ dẫn), thẻ đóng vùng bị gỡ
+- [x] SĐT, Zalo, chuyển khoản riêng: bắt bằng code (không dùng AI), chỉ gửi `chat.flagged` (không kèm nội dung tin) để notifier báo admin qua Telegram. KHÔNG chặn tin, KHÔNG đọc dữ liệu ngoài đơn. Có thể báo nhầm; chỉ tốn một dòng Telegram
+- [x] Tắt/bật: `AI_CHAT_ASSIST=0` (tắt viết lại, tóm tắt và cờ; API trả 503, nút báo "đang tắt"), `AI_CHAT_SCOPE_FLAG=0` (chỉ tắt cờ), `CHAT_CONTACT_ALERT=0` (tắt báo SĐT), cùng biến trên ai-worker. Giới hạn 30 lần hỏi mỗi người mỗi đơn mỗi giờ
+- [x] Nhật ký `core.ai_calls` (`CHAT_ASSIST`): token, độ trễ, ok/lỗi; `accepted` = bấm "Dùng bản này" / "Tạo đơn bổ sung" (true) hay "Giữ tin của tôi" / "Bỏ qua" (false); chỉ câu trả lời đầu tiên tính (sửa `markAiCallAccepted` cho đúng, A1 chưa chặn)
+- [x] Test: bắt SĐT/Zalo/CK và ca không báo nhầm, bộ lọc 3 loại, tin vẫn đi khi bị cờ, bật/tắt, kết quả đến hai lần, quyền xem, giới hạn, injection ở prompt (ai-worker `chat.test.ts`, core-api `chat-assist.test.ts`, notifier)
+- [ ] Chưa chạy với model thật (Qwen tự host): mới chạy với LLM giả. Cần đo trên staging: cờ ngoài phạm vi báo đúng/nhầm bao nhiêu với 30 tin mẫu, bản viết lại có giữ đúng ý không, token và độ trễ
+- [ ] Việc cho founder/Legal (KHÔNG tự sửa chữ pháp lý): `/dieu-khoan` chưa có dòng nào nói (1) trao đổi và thanh toán nên giữ trên sàn, (2) sàn dùng trợ lý AI đọc tin nhắn trong đơn để gợi ý và có thể báo quản trị viên khi thấy SĐT/Zalo/chuyển khoản riêng. Đề xuất để Legal xem: "Tin nhắn trong đơn có thể được trợ lý AI của sàn đọc để gợi ý viết lại, tóm tắt và nhận ra yêu cầu ngoài đặc tả; quản trị viên có thể được báo khi tin có số điện thoại, Zalo hoặc yêu cầu chuyển khoản ngoài sàn. Không dùng ảnh hay giọng nói." Cần chữ này trước khi bật trên production
+- [ ] Việc kỹ thuật còn lại: cờ hiện sau vài giây (làm mới 8 giây một lần, chưa đẩy realtime); chưa có màn quản trị xem `core.ai_calls` (hiện chỉ truy vấn SQL)

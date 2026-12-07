@@ -1,0 +1,59 @@
+{
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "const": "chat.flagged"
+    },
+    "occurred_at": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string"
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": [
+            "CUSTOMER",
+            "CODER"
+          ]
+        },
+        "senderName": {
+          "type": "string"
+        },
+        "kinds": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "PHONE",
+              "ZALO",
+              "BANK"
+            ]
+          }
+        }
+      },
+      "required": [
+        "orderId",
+        "senderRole",
+        "senderName",
+        "kinds"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "event_id",
+    "type",
+    "occurred_at",
+    "data"
+  ],
+  "additionalProperties": false
+}

@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { AckPolicy, connect, type ConsumerMessages, type NatsConnection } from 'nats';
 import {
+  AiChatCompletedEventSchema,
   AiReportCompletedEventSchema,
   DeployExpiredEventSchema,
   DeployFailedEventSchema,
@@ -10,6 +11,7 @@ import {
   STREAM_SUBJECTS,
   SUBJECTS,
 } from '@grabcode/contracts/schemas';
+import { AssistService } from './assist.service';
 import { OrdersService } from './orders.service';
 
 const DURABLE = 'core-api-qa-deploy-results';
@@ -21,7 +23,10 @@ export class WorkerResultsConsumer implements OnApplicationBootstrap, OnApplicat
   private nc?: NatsConnection;
   private messages?: ConsumerMessages;
 
-  constructor(@Inject(OrdersService) private readonly orders: OrdersService) {}
+  constructor(
+    @Inject(OrdersService) private readonly orders: OrdersService,
+    @Inject(AssistService) private readonly assist: AssistService,
+  ) {}
 
   async onApplicationBootstrap() {
     this.nc = await connect({ servers: process.env.NATS_URL ?? 'nats://127.0.0.1:4223' });
@@ -29,7 +34,7 @@ export class WorkerResultsConsumer implements OnApplicationBootstrap, OnApplicat
     await jsm.streams
       .add({ name: STREAM_NAME, subjects: STREAM_SUBJECTS })
       .catch(() => jsm.streams.update(STREAM_NAME, { subjects: STREAM_SUBJECTS }));
-    const filter_subjects = [SUBJECTS.QA_COMPLETED, SUBJECTS.DEPLOY_READY, SUBJECTS.DEPLOY_FAILED, SUBJECTS.DEPLOY_EXPIRED, SUBJECTS.AI_REPORT_COMPLETED];
+    const filter_subjects = [SUBJECTS.QA_COMPLETED, SUBJECTS.DEPLOY_READY, SUBJECTS.DEPLOY_FAILED, SUBJECTS.DEPLOY_EXPIRED, SUBJECTS.AI_REPORT_COMPLETED, SUBJECTS.AI_CHAT_COMPLETED];
     await jsm.consumers
       .add(STREAM_NAME, { durable_name: DURABLE, ack_policy: AckPolicy.Explicit, filter_subjects, max_deliver: 10 })
       .catch(() => jsm.consumers.update(STREAM_NAME, DURABLE, { filter_subjects }));
@@ -46,6 +51,8 @@ export class WorkerResultsConsumer implements OnApplicationBootstrap, OnApplicat
           await this.orders.applyQa(d.orderId, d.milestoneId, d.result);
         } else if (m.subject === SUBJECTS.AI_REPORT_COMPLETED) {
           await this.orders.applyAiReport(AiReportCompletedEventSchema.parse(body).data);
+        } else if (m.subject === SUBJECTS.AI_CHAT_COMPLETED) {
+          await this.assist.apply(AiChatCompletedEventSchema.parse(body).data);
         } else if (m.subject === SUBJECTS.DEPLOY_READY) {
           const d = DeployReadyEventSchema.parse(body).data;
           await this.orders.applySandbox(d.orderId, { status: 'READY', url: d.url, error: null, expiresAt: d.expiresAt });
