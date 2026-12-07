@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AIBriefSchema, AiCallUsageSchema, BriefScopeCheckSchema, BriefAnswerSchema, BriefPreviewSchema, BriefQuestionSchema, BriefRecommendationSchema, BriefStageSchema, MAX_BRIEF_QUESTIONS, OrderTierSchema, QaResultSchema } from './brief';
+import { AcceptanceReportTextSchema } from './acceptance';
 import { OrderStatusSchema, type OrderStatus } from './order';
 import { OrderIdSchema } from './repo';
 import { KickoffPackSchema, OfferCardSchema } from './offerAid';

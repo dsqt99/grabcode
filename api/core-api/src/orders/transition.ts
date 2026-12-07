@@ -1,5 +1,5 @@
 import type { AIBrief } from '@grabcode/contracts';
-import { transitionActor, type OrderStatus } from '@grabcode/contracts/schemas';
+import { transitionActor, type CriterionClaim, type OrderStatus } from '@grabcode/contracts/schemas';
 
 // Pure order rules (no DB) so the state machine is unit-testable. The service applies the result inside a row lock.
 
@@ -46,7 +46,7 @@ const setAt = (b: AIBrief, i: number, patch: (m: AIBrief['milestones'][number]) 
 export function freshBrief(b: AIBrief): AIBrief {
   return {
     ...b,
-    milestones: b.milestones.map(({ completedAt: _a, commitHash: _c, deliveryUrl: _d, submittedAt: _s, note: _n, qa: _q, ...m }, i) => ({ ...m, id: `M${i + 1}`, status: 'PENDING' as const })),
+    milestones: b.milestones.map(({ completedAt: _a, commitHash: _c, deliveryUrl: _d, submittedAt: _s, note: _n, qa: _q, claims: _cl, aiReport: _ai, ...m }, i) => ({ ...m, id: `M${i + 1}`, status: 'PENDING' as const })),
   };
 }
 
@@ -55,22 +55,28 @@ export interface HandIn {
   commitHash: string | null;
   deliveryUrl: string | null;
   note: string | null;
+  /** HON-76 A4: per acceptance criterion; optional. */
+  claims?: CriterionClaim[];
 }
 
 /** Coder hands in the current milestone for review (only while IN_PROGRESS; one at a time, in order). */
-export function submitMilestone(o: OrderState, user: Actor, milestoneId: string, { commitHash, deliveryUrl, note }: HandIn, now: string): Denied | AIBrief {
+export function submitMilestone(o: OrderState, user: Actor, milestoneId: string, { commitHash, deliveryUrl, note, claims }: HandIn, now: string): Denied | AIBrief {
   if (o.coderUserId !== user.id) return { denied: 403, message: 'Only the assigned coder can do this' };
   if (o.status !== 'IN_PROGRESS') return { denied: 409, message: `Order is ${o.status}, not IN_PROGRESS` };
   const idx = current(o.brief);
   if (idx < 0 || o.brief.milestones[idx].id !== milestoneId) return { denied: 409, message: 'Milestones must be submitted in order' };
   if (o.brief.milestones[idx].status === 'SUBMITTED') return { denied: 409, message: 'Milestone already submitted, waiting for review' };
-  return setAt(o.brief, idx, ({ note: _old, commitHash: _c, deliveryUrl: _d, ...m }) => ({
+  // Claims count only for criteria the spec has, one per criterion (the last wins); the AI text of an earlier submit is stale.
+  const known = new Set(o.brief.acceptanceCriteria.map((c) => c.id));
+  const kept = [...new Map((claims ?? []).filter((c) => known.has(c.criterionId)).map((c) => [c.criterionId, c])).values()];
+  return setAt(o.brief, idx, ({ note: _old, commitHash: _c, deliveryUrl: _d, claims: _cl, aiReport: _ai, ...m }) => ({
     ...m,
     status: 'SUBMITTED',
     submittedAt: now,
     ...(commitHash ? { commitHash } : {}),
     ...(deliveryUrl ? { deliveryUrl } : {}),
     ...(note ? { note } : {}),
+    ...(kept.length ? { claims: kept } : {}),
   }));
 }
 
@@ -98,7 +104,7 @@ export function reviewMilestone(o: OrderState, user: Actor, milestoneId: string,
  * Its share is still in escrow (held until ACCEPTED), so no money moves back.
  */
 export function reopenForRevision(b: AIBrief, note: string): AIBrief {
-  return setAt(b, b.milestones.length - 1, ({ completedAt: _a, qa: _q, ...m }) => ({ ...m, status: 'IN_PROGRESS', note }));
+  return setAt(b, b.milestones.length - 1, ({ completedAt: _a, qa: _q, claims: _cl, aiReport: _ai, ...m }) => ({ ...m, status: 'IN_PROGRESS', note }));
 }
 
 export const isDenied = (r: object): r is Denied => 'denied' in r;

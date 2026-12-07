@@ -5,6 +5,8 @@ import { randomUUID } from 'node:crypto';
 import {
   ORDER_SUBJECTS,
   SUBJECTS,
+  buildAcceptanceRows,
+  cleanReportText,
   coderTierFor,
   MAX_ORDER_VND,
   estimateOrder,
@@ -15,6 +17,8 @@ import {
   releasesOnApproval,
   renderGuide,
   REVISION_NOTE_MIN,
+  type AiReportCompletedEvent,
+  type AiReportRequestedEvent,
   type DeployRequestedEvent,
   type MilestoneEvent,
   type QaRequestedEvent,
@@ -105,7 +109,7 @@ async function readyRepo(tx: Tx, orderId: string) {
   return repo?.status === 'READY' && repo.repoFullName ? { ...repo, repoFullName: repo.repoFullName } : null;
 }
 
-async function outboxEvent(tx: Tx, event: QaRequestedEvent | DeployRequestedEvent) {
+async function outboxEvent(tx: Tx, event: QaRequestedEvent | DeployRequestedEvent | AiReportRequestedEvent) {
   await tx.insert(outbox).values({ eventId: event.event_id, subject: event.type, payload: event });
 }
 
@@ -320,7 +324,7 @@ export class OrdersService {
   }
 
   async submitMilestone(user: UserRow, id: string, milestoneId: string, handIn: HandIn): Promise<OrderDto> {
-    const { commitHash, deliveryUrl, note } = handIn;
+    const { commitHash, deliveryUrl, note, claims } = handIn;
     await this.db.transaction(async (tx) => {
       const [row] = await tx.select().from(orders).where(eq(orders.id, id)).for('update');
       if (!row || !canRead(row, user)) throw new NotFoundException({ message: 'Order not found' });
@@ -335,7 +339,7 @@ export class OrdersService {
         if (!c) throw new BadRequestException({ message: 'Commit not found in the order repo' });
         sha = c.sha;
       }
-      const brief = submitMilestone(row, user, milestoneId, { commitHash: sha, deliveryUrl, note }, new Date().toISOString());
+      const brief = submitMilestone(row, user, milestoneId, { commitHash: sha, deliveryUrl, note, claims }, new Date().toISOString());
       if (isDenied(brief)) fail(brief);
       // QA Gate on every submit with a repo; the previous result is dropped so the customer never sees a stale one.
       const m = (brief as Row['brief']).milestones.find((x) => x.id === milestoneId)!;
@@ -350,6 +354,24 @@ export class OrdersService {
           data: { orderId: id, milestoneId, repoFullName: repo.repoFullName, commitHash: sha },
         });
       }
+      // HON-76 A4: plain-words version of the acceptance table, only when the coder declared something and the task is on.
+      // The table itself is built by code at read time; if the AI never answers, the customer still sees it.
+      if (m.claims?.length && m.submittedAt && process.env.AI_ACCEPTANCE_REPORT !== '0') {
+        const rows = buildAcceptanceRows((brief as Row['brief']).acceptanceCriteria, m.claims);
+        await outboxEvent(tx, {
+          event_id: randomUUID(),
+          type: SUBJECTS.AI_REPORT_REQUESTED,
+          occurred_at: new Date().toISOString(),
+          data: {
+            orderId: id,
+            milestoneId,
+            submittedAt: m.submittedAt,
+            milestoneTitle: m.title,
+            rows: rows.map((r) => ({ criterionId: r.criterionId, text: r.text, verdict: r.verdict, evidence: r.evidence })),
+            note: m.note ?? null,
+          },
+        });
+      }
       await tx.update(orders).set({ brief: brief as Row['brief'], updatedAt: sql`now()` }).where(eq(orders.id, id));
       await emitMilestone(tx, SUBJECTS.MILESTONE_SUBMITTED, { ...partiesOf(row), orderId: id, milestoneId, commitHash: sha, note, releasedVnd: 0, payoutVnd: 0 });
     });
@@ -358,6 +380,7 @@ export class OrdersService {
 
   /** approve: COMPLETED + release that milestone's escrow share (not the last one: held until ACCEPTED); reject: back to IN_PROGRESS with the note. */
   async reviewMilestone(user: UserRow, id: string, milestoneId: string, approve: boolean, note: string | null): Promise<OrderDto> {
+    let hadReport = false;
     await this.db.transaction(async (tx) => {
       const [row] = await tx.select().from(orders).where(eq(orders.id, id)).for('update');
       if (!row || !canRead(row, user)) throw new NotFoundException({ message: 'Order not found' });
@@ -368,6 +391,8 @@ export class OrdersService {
       // Same split releaseEntries books: the coder's share of what left escrow.
       const payoutVnd = releasedVnd ? milestoneShare(row.payoutVnd, row.brief.milestones.map((m) => m.weightPercent), index) : 0;
       await tx.update(orders).set({ brief, updatedAt: sql`now()` }).where(eq(orders.id, id));
+      // HON-76 A4: the customer read the report (when there was one) and then approved or asked for changes.
+      hadReport = !!row.brief.milestones[index].aiReport;
       await emitMilestone(tx, approve ? SUBJECTS.MILESTONE_APPROVED : SUBJECTS.MILESTONE_REJECTED, {
         ...partiesOf(row),
         orderId: id,
@@ -378,6 +403,8 @@ export class OrdersService {
         payoutVnd,
       });
     });
+    // After the commit: the log row is only a measure, it never holds the order row.
+    if (hadReport) await markLatestAiCallAccepted(this.db, 'ACCEPTANCE_REPORT', `${id}:${milestoneId}`, approve);
     return (await this.load(eq(orders.id, id)))[0];
   }
 
@@ -390,6 +417,26 @@ export class OrdersService {
       m.qa = result;
       await tx.update(orders).set({ brief: row.brief, updatedAt: sql`now()` }).where(eq(orders.id, orderId));
     });
+  }
+
+  /**
+   * ai.report.completed (HON-76 A4): stored only while the milestone still waits on that same submit; checked again here
+   * (a worker is not trusted to have cleaned it). One ai_calls row per applied answer; a redelivery changes nothing.
+   */
+  async applyAiReport(d: AiReportCompletedEvent['data']) {
+    // The log row is written after the transaction commits: logging must never hold the order row or fail the result.
+    const logged = await this.db.transaction(async (tx) => {
+      const [row] = await tx.select().from(orders).where(eq(orders.id, d.orderId)).for('update');
+      const m = row?.brief.milestones.find((x) => x.id === d.milestoneId);
+      if (!m || m.status !== 'SUBMITTED' || m.submittedAt !== d.submittedAt || m.aiReport || !m.claims?.length) return null;
+      const text = d.ok ? cleanReportText(buildAcceptanceRows(row.brief.acceptanceCriteria, m.claims), d.text) : null;
+      if (text) {
+        m.aiReport = { ...text, forSubmittedAt: d.submittedAt, model: d.usage?.model ?? null };
+        await tx.update(orders).set({ brief: row.brief, updatedAt: sql`now()` }).where(eq(orders.id, d.orderId));
+      }
+      return { ok: !!text };
+    });
+    if (logged && d.usage) await recordAiCall(this.db, { usage: d.usage, refId: `${d.orderId}:${d.milestoneId}`, ok: logged.ok, error: logged.ok ? null : (d.error ?? 'Không dùng được kết quả AI') });
   }
 
   /** deploy.ready / failed / expired. shortcut: last result wins; a stale deploy finishing after a redeploy can overwrite, add a deploy id if that shows up. */

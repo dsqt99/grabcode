@@ -1,5 +1,5 @@
-import { eq } from 'drizzle-orm';
-import type { AiCallUsage } from '@grabcode/contracts/schemas';
+import { and, desc, eq, isNull } from 'drizzle-orm';
+import type { AiCallUsage, AiTask } from '@grabcode/contracts/schemas';
 import type { Db } from '../db/client';
 import { aiCalls } from '../db/schema';
 
@@ -34,4 +34,22 @@ export async function recordAiCall(
 /** The person it was shown to took (true) or left (false) the suggestion. Only the first answer counts. */
 export async function markAiCallAccepted(db: Db, id: string, accepted: boolean): Promise<void> {
   await db.update(aiCalls).set({ accepted }).where(eq(aiCalls.id, id));
+}
+
+/**
+ * Marks the newest call of a task about `refId` that nobody has answered yet. Used where the person's answer is an
+ * outcome of the flow (A4: the customer approved the milestone or asked for changes after reading the report).
+ */
+export async function markLatestAiCallAccepted(db: Db, task: AiTask, refId: string, accepted: boolean): Promise<void> {
+  try {
+    const [row] = await db
+      .select({ id: aiCalls.id })
+      .from(aiCalls)
+      .where(and(eq(aiCalls.task, task), eq(aiCalls.refId, refId), eq(aiCalls.ok, true), isNull(aiCalls.accepted)))
+      .orderBy(desc(aiCalls.createdAt))
+      .limit(1);
+    if (row) await markAiCallAccepted(db, row.id, accepted);
+  } catch {
+    // logging never breaks the flow
+  }
 }

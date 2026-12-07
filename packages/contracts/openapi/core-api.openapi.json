@@ -4312,6 +4312,97 @@
                     "checks"
                   ],
                   "additionalProperties": false
+                },
+                "claims": {
+                  "maxItems": 30,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "criterionId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "MET",
+                          "PARTIAL",
+                          "NOT_MET"
+                        ]
+                      },
+                      "evidence": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "criterionId",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "aiReport": {
+                  "type": "object",
+                  "properties": {
+                    "summary": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 400
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rows": {
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "criterionId": {
+                            "type": "string"
+                          },
+                          "plain": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "criterionId",
+                          "plain"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "forSubmittedAt": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "rows",
+                    "forSubmittedAt",
+                    "model"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -4590,6 +4681,97 @@
                             "status",
                             "commitHash",
                             "checks"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "claims": {
+                          "maxItems": 30,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "criterionId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "MET",
+                                  "PARTIAL",
+                                  "NOT_MET"
+                                ]
+                              },
+                              "evidence": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "criterionId",
+                              "status"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "aiReport": {
+                          "type": "object",
+                          "properties": {
+                            "summary": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 400
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "rows": {
+                              "maxItems": 30,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "criterionId": {
+                                    "type": "string"
+                                  },
+                                  "plain": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "criterionId",
+                                  "plain"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "forSubmittedAt": {
+                              "type": "string"
+                            },
+                            "model": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "summary",
+                            "rows",
+                            "forSubmittedAt",
+                            "model"
                           ],
                           "additionalProperties": false
                         }
@@ -5284,6 +5466,94 @@
                         "commitHash",
                         "checks"
                       ]
+                    },
+                    "claims": {
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "criterionId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "MET",
+                              "PARTIAL",
+                              "NOT_MET"
+                            ]
+                          },
+                          "evidence": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "criterionId",
+                          "status"
+                        ]
+                      }
+                    },
+                    "aiReport": {
+                      "type": "object",
+                      "properties": {
+                        "summary": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rows": {
+                          "maxItems": 30,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "criterionId": {
+                                "type": "string"
+                              },
+                              "plain": {
+                                "type": "string",
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "criterionId",
+                              "plain"
+                            ]
+                          }
+                        },
+                        "forSubmittedAt": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "summary",
+                        "rows",
+                        "forSubmittedAt",
+                        "model"
+                      ]
                     }
                   },
                   "required": [
@@ -5543,6 +5813,97 @@
                         "status",
                         "commitHash",
                         "checks"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "claims": {
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "criterionId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "MET",
+                              "PARTIAL",
+                              "NOT_MET"
+                            ]
+                          },
+                          "evidence": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "criterionId",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "aiReport": {
+                      "type": "object",
+                      "properties": {
+                        "summary": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rows": {
+                          "maxItems": 30,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "criterionId": {
+                                "type": "string"
+                              },
+                              "plain": {
+                                "type": "string",
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "criterionId",
+                              "plain"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "forSubmittedAt": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "summary",
+                        "rows",
+                        "forSubmittedAt",
+                        "model"
                       ],
                       "additionalProperties": false
                     }
@@ -6086,6 +6447,97 @@
                               "checks"
                             ],
                             "additionalProperties": false
+                          },
+                          "claims": {
+                            "maxItems": 30,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "criterionId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "MET",
+                                    "PARTIAL",
+                                    "NOT_MET"
+                                  ]
+                                },
+                                "evidence": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "criterionId",
+                                "status"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "aiReport": {
+                            "type": "object",
+                            "properties": {
+                              "summary": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 400
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "rows": {
+                                "maxItems": 30,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "criterionId": {
+                                      "type": "string"
+                                    },
+                                    "plain": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "criterionId",
+                                    "plain"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "forSubmittedAt": {
+                                "type": "string"
+                              },
+                              "model": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "summary",
+                              "rows",
+                              "forSubmittedAt",
+                              "model"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -6469,6 +6921,43 @@
           "note": {
             "type": "string",
             "maxLength": 2000
+          },
+          "claims": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "criterionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "MET",
+                    "PARTIAL",
+                    "NOT_MET"
+                  ]
+                },
+                "evidence": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "criterionId",
+                "status"
+              ]
+            }
           }
         }
       },
@@ -7013,6 +7502,97 @@
                                   "status",
                                   "commitHash",
                                   "checks"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "claims": {
+                                "maxItems": 30,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "criterionId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 40
+                                    },
+                                    "status": {
+                                      "type": "string",
+                                      "enum": [
+                                        "MET",
+                                        "PARTIAL",
+                                        "NOT_MET"
+                                      ]
+                                    },
+                                    "evidence": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "maxLength": 500
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "criterionId",
+                                    "status"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "aiReport": {
+                                "type": "object",
+                                "properties": {
+                                  "summary": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 400
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "rows": {
+                                    "maxItems": 30,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "criterionId": {
+                                          "type": "string"
+                                        },
+                                        "plain": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "criterionId",
+                                        "plain"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "forSubmittedAt": {
+                                    "type": "string"
+                                  },
+                                  "model": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "summary",
+                                  "rows",
+                                  "forSubmittedAt",
+                                  "model"
                                 ],
                                 "additionalProperties": false
                               }
@@ -7574,6 +8154,97 @@
                               "status",
                               "commitHash",
                               "checks"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "claims": {
+                            "maxItems": 30,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "criterionId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "MET",
+                                    "PARTIAL",
+                                    "NOT_MET"
+                                  ]
+                                },
+                                "evidence": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 500
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "criterionId",
+                                "status"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "aiReport": {
+                            "type": "object",
+                            "properties": {
+                              "summary": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 400
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "rows": {
+                                "maxItems": 30,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "criterionId": {
+                                      "type": "string"
+                                    },
+                                    "plain": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "criterionId",
+                                    "plain"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "forSubmittedAt": {
+                                "type": "string"
+                              },
+                              "model": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "summary",
+                              "rows",
+                              "forSubmittedAt",
+                              "model"
                             ],
                             "additionalProperties": false
                           }
@@ -9026,6 +9697,97 @@
                         "status",
                         "commitHash",
                         "checks"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "claims": {
+                      "maxItems": 30,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "criterionId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "MET",
+                              "PARTIAL",
+                              "NOT_MET"
+                            ]
+                          },
+                          "evidence": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "criterionId",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "aiReport": {
+                      "type": "object",
+                      "properties": {
+                        "summary": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rows": {
+                          "maxItems": 30,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "criterionId": {
+                                "type": "string"
+                              },
+                              "plain": {
+                                "type": "string",
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "criterionId",
+                              "plain"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "forSubmittedAt": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "summary",
+                        "rows",
+                        "forSubmittedAt",
+                        "model"
                       ],
                       "additionalProperties": false
                     }

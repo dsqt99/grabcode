@@ -24,7 +24,7 @@ export default function ActiveJobWorkspace({
   const order = state.activeOrder;
   const [copied, setCopied] = useState(false);
   // API mode: the hand-in form (link + note) for the current milestone.
-  const [handIn, setHandIn] = useState<{ url: string; note: string } | null>(null);
+  const [handIn, setHandIn] = useState<{ url: string; note: string; claims: Record<string, { status: '' | 'MET' | 'PARTIAL' | 'NOT_MET'; evidence: string }> } | null>(null);
   const [urlTouched, setUrlTouched] = useState(false);
   const real = useOrderRepo(order);
   if (!order) return null;
@@ -72,7 +72,7 @@ export default function ActiveJobWorkspace({
   const submitted = cur?.status === 'SUBMITTED';
   const failedQa = cur?.qa?.status === 'FAILED' && cur.status !== 'COMPLETED' ? cur.qa.checks.filter((c) => c.status === 'FAILED') : [];
   const redo = cur && cur.status === 'IN_PROGRESS' && cur.note ? cur.note : null;
-  const openHandIn = () => (real ? (setUrlTouched(false), setHandIn({ url: '', note: '' })) : cur && onCompleteMilestone(cur.id));
+  const openHandIn = () => (real ? (setUrlTouched(false), setHandIn({ url: '', note: '', claims: {} })) : cur && onCompleteMilestone(cur.id));
   const urlBad = !!handIn && handIn.url.trim() !== '' && !/^https?:\/\//.test(handIn.url.trim());
   const submitLabel = cur ? (redo ? `Nộp lại ${cur.id}` : real ? `Nộp ${cur.id}` : `Xong ${cur.id}`) : '';
 
@@ -263,7 +263,11 @@ export default function ActiveJobWorkspace({
             onSubmit={(e) => {
               e.preventDefault();
               if (urlBad) return;
-              onCompleteMilestone(cur.id, { deliveryUrl: handIn.url.trim(), note: handIn.note.trim(), commitHash: gh?.commits[0]?.sha });
+              const claims = order.brief.acceptanceCriteria.flatMap((c) => {
+                const v = handIn.claims[c.id];
+                return v?.status ? [{ criterionId: c.id, status: v.status, ...(v.evidence.trim() ? { evidence: v.evidence.trim() } : {}) }] : [];
+              });
+              onCompleteMilestone(cur.id, { deliveryUrl: handIn.url.trim(), note: handIn.note.trim(), commitHash: gh?.commits[0]?.sha, ...(claims.length ? { claims } : {}) });
               setHandIn(null);
             }}
           >
@@ -291,6 +295,30 @@ export default function ActiveJobWorkspace({
               <textarea id="handin-note" rows={4} maxLength={2000} value={handIn.note} onChange={(e) => setHandIn({ ...handIn, note: e.target.value })} className="field" />
               <span className="help text-right tabular-nums">{handIn.note.length}/2000</span>
             </div>
+            {real && order.brief.acceptanceCriteria.length > 0 && (
+              <fieldset className="space-y-2">
+                <legend className="label">Khai từng tiêu chí nghiệm thu</legend>
+                <span className="help">Khách sẽ đọc phần này. Chọn đúng sự thật và ghi link hoặc cách xem để khách kiểm tra; tiêu chí bỏ trống hiện là "chưa kiểm được".</span>
+                {order.brief.acceptanceCriteria.map((c) => {
+                  const v = handIn.claims[c.id] ?? { status: '' as const, evidence: '' };
+                  const set = (patch: Partial<typeof v>) => setHandIn({ ...handIn, claims: { ...handIn.claims, [c.id]: { ...v, ...patch } } });
+                  return (
+                    <div key={c.id} className="rounded-xl border border-stone-200 p-2">
+                      <p className="text-sm font-semibold text-stone-900">{c.text}</p>
+                      <select aria-label={`Tình trạng: ${c.text}`} value={v.status} onChange={(e) => set({ status: e.target.value as typeof v.status })} className="field mt-1">
+                        <option value="">Chưa khai</option>
+                        <option value="MET">Đã xong</option>
+                        <option value="PARTIAL">Làm một phần</option>
+                        <option value="NOT_MET">Chưa làm được</option>
+                      </select>
+                      {v.status && (
+                        <input type="text" aria-label={`Bằng chứng: ${c.text}`} maxLength={500} placeholder="Link hoặc cách xem (ví dụ: mở trang /gia)" value={v.evidence} onChange={(e) => set({ evidence: e.target.value })} className="field mt-1" />
+                      )}
+                    </div>
+                  );
+                })}
+              </fieldset>
+            )}
             <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-700">
               {isLast ? 'Tiền mốc cuối vào ví khi khách nghiệm thu cả đơn.' : 'Khách duyệt mốc này thì bạn nhận phần tiền của mốc vào ví.'}
             </p>
