@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { etaLabel } from '@grabcode/contracts/schemas';
 import type { PendingOffer } from '../lib/coderStore';
 import { formatVnd } from '../lib/coderStore';
+import OfferCardView from './OfferCardView';
 
 const TIER_LABEL: Record<string, string> = {
   EXPRESS: 'Express',
@@ -134,7 +135,7 @@ export default function WaveOfferModal({
           {(offer.templateName || order.templateName) && <span className="chip-neutral">{offer.templateName || order.templateName}</span>}
         </div>
 
-        <p className="mt-3 line-clamp-3 text-sm text-stone-700">{offer.summary}</p>
+        {offer.card ? <OfferCardView card={offer.card} compact /> : <p className="mt-3 line-clamp-3 text-sm text-stone-700">{offer.summary}</p>}
 
         <div className="mt-5 grid grid-cols-[1fr_2fr] gap-3">
           <button type="button" className="btn-outline min-h-[52px]" onClick={() => { rejected.current = true; onReject('DECLINED'); }}>

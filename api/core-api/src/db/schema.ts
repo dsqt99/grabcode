@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, bigserial, boolean, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { AIBrief } from '@grabcode/contracts';
-import { AI_TASKS, BRIEF_STAGES, type AiTask, type BriefAnswer, type BriefPreview, type BriefScopeCheck, type BriefQuestion, type CoderProfileDetails, type NotificationPrefs, type RefundAccount, type Sandbox } from '@grabcode/contracts/schemas';
+import { AI_TASKS, BRIEF_STAGES, type AiTask, type BriefAnswer, type BriefPreview, type BriefScopeCheck, type BriefQuestion, type CoderProfileDetails, type KickoffPack, type OfferCard, type NotificationPrefs, type RefundAccount, type Sandbox } from '@grabcode/contracts/schemas';
 
 export const core = pgSchema('core');
 
@@ -192,6 +192,11 @@ export const orders = core.table(
     sandbox: jsonb('sandbox').$type<Sandbox>(),
     /** Client key of POST /v1/orders (HON-73), unique per customer: a retry returns this order. Null for clients that send none. */
     idempotencyKey: uuid('idempotency_key'),
+    /** HON-77 B1/B3: written once by the offer-aid result, never again. Null = AI off, not ready, or the LLM failed (UI and repo then work as before). */
+    offerCard: jsonb('offer_card').$type<OfferCard>(),
+    kickoff: jsonb('kickoff').$type<KickoffPack>(),
+    /** core.ai_calls row of that LLM call, so a coder's accept/decline can be written back to it. */
+    offerAidCallId: uuid('offer_aid_call_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

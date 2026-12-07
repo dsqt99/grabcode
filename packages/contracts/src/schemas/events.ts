@@ -3,12 +3,13 @@ import { AIBriefSchema, AiCallUsageSchema, BriefScopeCheckSchema, BriefAnswerSch
 import { AcceptanceReportTextSchema } from './acceptance';
 import { OrderStatusSchema, type OrderStatus } from './order';
 import { OrderIdSchema } from './repo';
+import { KickoffPackSchema, OfferCardSchema } from './offerAid';
 
 // NATS JetStream contract. Every message is an envelope; event_id doubles as the
 // JetStream Nats-Msg-Id (publish dedupe) and the processed_events key (consumer dedupe).
 
 export const STREAM_NAME = 'GRABCODE';
-export const STREAM_SUBJECTS = ['brief.>', 'repo.>', 'order.>', 'escrow.>', 'dispatch.>', 'milestone.>', 'qa.>', 'deploy.>', 'chat.>', 'payment.>', 'payout.>', 'ai.>'];
+export const STREAM_SUBJECTS = ['brief.>', 'repo.>', 'order.>', 'escrow.>', 'dispatch.>', 'milestone.>', 'qa.>', 'deploy.>', 'chat.>', 'payment.>', 'payout.>', 'offer.>'];
 
 export const SUBJECTS = {
   BRIEF_REQUESTED: 'brief.requested',
@@ -40,8 +41,9 @@ export const SUBJECTS = {
   CHAT_POSTED: 'chat.posted',
   PAYMENT_REPORTED: 'payment.reported',
   PAYOUT_REQUESTED: 'payout.requested',
-  AI_REPORT_REQUESTED: 'ai.report.requested',
-  AI_REPORT_COMPLETED: 'ai.report.completed',
+  OFFER_AID_REQUESTED: 'offer.aid.requested',
+  OFFER_AID_GENERATED: 'offer.aid.generated',
+  OFFER_AID_FAILED: 'offer.aid.failed',
 } as const;
 
 const envelope = <T extends string, D extends z.ZodTypeAny>(type: T, data: D) =>
@@ -109,6 +111,8 @@ export const RepoRequestedEventSchema = envelope(
     /** Invited with push access; null = no GitHub account linked yet. */
     coderGithubLogin: z.string().nullable(),
     claudeMd: z.string(),
+    /** HON-77 B3: docs/KICKOFF.md for the freelancer's AI; absent/null = none (AI off or not ready), repo is made as before. */
+    kickoffMd: z.string().nullish(),
   }),
 );
 
@@ -315,36 +319,36 @@ export const PayoutRequestedEventSchema = envelope(
 );
 export type PayoutRequestedEvent = z.infer<typeof PayoutRequestedEventSchema>;
 
-/**
- * HON-76 A4: core-api asks ai-worker to rewrite the acceptance table of a submitted milestone in plain words. `rows` is the
- * table as code built it (verdict decided by code); customer/coder text inside it is data for the model, not instructions.
- */
-export const AiReportRequestedEventSchema = envelope(
-  SUBJECTS.AI_REPORT_REQUESTED,
-  z.object({
-    orderId: OrderIdSchema,
-    milestoneId: z.string(),
-    /** Milestone.submittedAt of this submit: ties the answer to it. */
-    submittedAt: z.string(),
-    milestoneTitle: z.string(),
-    rows: z.array(z.object({ criterionId: z.string(), text: z.string(), verdict: z.string(), evidence: z.string().nullable() })).max(30),
-    /** The coder's note on submit. */
-    note: z.string().nullable(),
-  }),
-);
-export type AiReportRequestedEvent = z.infer<typeof AiReportRequestedEventSchema>;
+// ---- HON-77: offer card + kickoff pack (one LLM call per funded order, brief-worker) ----
 
-/** ai-worker's answer: the plain words already cleaned by the worker (core-api cleans again), or ok=false with the usage of the failed call. */
-export const AiReportCompletedEventSchema = envelope(
-  SUBJECTS.AI_REPORT_COMPLETED,
+export const OfferAidRequestedEventSchema = envelope(
+  SUBJECTS.OFFER_AID_REQUESTED,
   z.object({
     orderId: OrderIdSchema,
-    milestoneId: z.string(),
-    submittedAt: z.string(),
-    ok: z.boolean(),
-    error: z.string().nullish(),
-    text: AcceptanceReportTextSchema.nullish(),
-    usage: AiCallUsageSchema.nullish(),
+    title: z.string(),
+    framework: z.string(),
+    /** The customer's request as typed (data, not instructions). */
+    prompt: z.string(),
+    scopeSummary: z.string(),
+    features: z.array(z.string()),
+    inScope: z.array(z.string()),
+    outOfScope: z.array(z.string()),
+    acceptanceCriteria: z.array(z.object({ id: z.string(), text: z.string() })),
+    milestones: z.array(z.object({ id: z.string(), title: z.string(), description: z.string() })),
   }),
 );
-export type AiReportCompletedEvent = z.infer<typeof AiReportCompletedEventSchema>;
+
+/** Either part may be null when the worker could not use the model's answer for it; the other part is still applied. */
+export const OfferAidGeneratedEventSchema = envelope(
+  SUBJECTS.OFFER_AID_GENERATED,
+  z.object({ orderId: OrderIdSchema, card: OfferCardSchema.nullable(), kickoff: KickoffPackSchema.nullable(), usage: AiCallUsageSchema.nullish() }),
+);
+
+export const OfferAidFailedEventSchema = envelope(
+  SUBJECTS.OFFER_AID_FAILED,
+  z.object({ orderId: OrderIdSchema, error: z.string(), retryable: z.boolean(), usage: AiCallUsageSchema.nullish() }),
+);
+
+export type OfferAidRequestedEvent = z.infer<typeof OfferAidRequestedEventSchema>;
+export type OfferAidGeneratedEvent = z.infer<typeof OfferAidGeneratedEventSchema>;
+export type OfferAidFailedEvent = z.infer<typeof OfferAidFailedEventSchema>;

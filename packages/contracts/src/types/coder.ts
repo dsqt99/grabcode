@@ -25,4 +25,6 @@ export interface WaveOffer {
   expiresInSeconds: number;
   createdAt: string;
   templateName?: string;
+  /** HON-77 B1: AI offer card; absent = none (AI off or not ready). */
+  card?: import('../schemas/offerAid').OfferCard | null;
 }

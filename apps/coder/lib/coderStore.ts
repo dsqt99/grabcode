@@ -102,6 +102,7 @@ const waveOf = (id: string, o: OrderDto, view: Order, expiresInSeconds: number, 
   expiresInSeconds,
   createdAt,
   templateName: view.templateName,
+  card: o.offerCard ?? null,
 });
 
 const todayKey = () => new Date().toISOString().slice(0, 10);

@@ -342,16 +342,21 @@ Ba PR nhỏ: A1 kiểm vừa sức và tách đơn (PR này), A4 báo cáo nghi�
 - [ ] Ca PROHIBITED dựa vào model nhận ra; chưa có bộ lọc từ khoá bằng mã. Brief vẫn ra bình thường, chỉ có thẻ báo. Cần founder/Legal cho danh sách nội dung cấm chính thức
 - [ ] "Hoàn tác" về bản AI cũ chưa đổi thẻ vừa sức theo bản đó
 
-## AI/LLM Đợt 1 phía khách: A4 báo cáo nghiệm thu (HON-76) — branch `feat/hon-76-a4-acceptance-report` (xếp trên A1)
+## AI/LLM Đợt 1 phía freelancer (HON-77, founder duyệt 6/12/2026, chỉ model tự host) — B1 + B3 branch `feat/hon-77-offer-card`
 
-- [x] Contract trước: `packages/contracts/src/schemas/acceptance.ts` (`CriterionClaim`, `buildAcceptanceRows`, `cleanReportText`), `claims` ở body nộp mốc và ở `Milestone`, `aiReport` ở `Milestone`, sự kiện `ai.report.requested` / `ai.report.completed`
-- [x] Freelancer khai từng tiêu chí khi nộp mốc (Đã xong / Làm một phần / Chưa làm được + ghi chú hoặc link). Bảng dựng bằng code từ lời khai: "xong + có bằng chứng", "xong, chưa có bằng chứng", "một phần", "chưa làm được", "chưa kiểm được: coder chưa khai". QA Gate của qa-worker hiện cạnh bảng như cũ (kết quả cả mốc, không theo từng tiêu chí)
-- [x] `workers/ai-worker` mới (dùng chung cho C1): nhận `ai.report.requested`, hỏi Qwen tự host một lần, trả `ai.report.completed`. AI chỉ viết lại thành câu lời thường; trạng thái từng dòng do code chốt. Bộ lọc `cleanReportText` (chạy ở worker và chạy lại ở core-api): bỏ câu nói "đạt/hoàn thành" cho dòng chưa có bằng chứng, câu nói "đã kiểm/đã thử", link, id lạ; tóm tắt bị bỏ nếu nói "đạt" khi còn dòng chưa chứng minh
-- [x] Chữ tiêu chí, ghi chú, bằng chứng nằm trong vùng `<milestone_data>` (dữ liệu, không phải chỉ dẫn); thẻ đóng vùng bị gỡ. `claims`/`aiReport` do khách gửi lúc tạo đơn bị `freshBrief` xoá; sửa lại hoặc nộp lại xoá bản AI cũ
-- [x] Tắt/bật: `AI_ACCEPTANCE_REPORT=0` ở core-api (không gửi yêu cầu) và ở ai-worker (nhận rồi bỏ qua). LLM lỗi hoặc không có `ai-worker`: bảng vẫn hiện đủ, chỉ thiếu câu AI; nộp mốc và duyệt mốc không đổi
-- [x] Nhật ký `core.ai_calls`: một dòng cho mỗi kết quả áp dụng (token, độ trễ, ok/lỗi). `accepted` của A4 = khách bấm "Duyệt" (true) hay "Yêu cầu sửa" (false) sau khi đọc báo cáo có câu AI. Đây là đo kết cục, chưa phải đo "AI viết có đúng ý không"
-- [x] Web: `AcceptanceReport` trong khối "Chờ bạn duyệt" của trang đơn, có câu nhắc "báo cáo này chưa phải là đã có người kiểm"; coder: form nộp mốc có phần khai từng tiêu chí
-- [x] Test: bảng và bộ lọc (core-api `acceptance-report.test.ts`), nộp mốc, áp kết quả, kết quả cũ/gửi lại/lỗi, ca injection ở prompt và ở kết quả (ai-worker `report.test.ts`)
-- [ ] Chưa chạy với model thật (Qwen tự host): mới chạy với LLM giả. Cần đo trên staging: câu AI có bám lời khai không, bao nhiêu % bị bộ lọc cắt, token và thời gian mỗi lần
-- [ ] Chưa dùng trình duyệt tự động nên chưa ai thật sự mở sản phẩm; chưa có QA theo từng tiêu chí (phiên bản sau)
-- [ ] Cần thêm dịch vụ `ai-worker` vào chỗ chạy staging/prod (đã thêm vào `infra/deploy/docker-compose.prod.yml`; founder chạy deploy)
+Một PR cho cả B1 (thẻ offer 30 giây) và B3 (gói khởi động), vì chung một lần gọi LLM và chung một job. PR này xếp chồng trên PR #75 (HON-76 A1) để dùng bảng `core.ai_calls`; merge #75 trước.
+
+- [x] Contract trước: `OfferCardSchema` (việc chính, độ khó EASY/MEDIUM/HARD, giờ làm min-max, công nghệ, rủi ro; KHÔNG có trường tiền), `KickoffPackSchema` (việc theo mốc, ca kiểm thử theo tiêu chí, dữ liệu mẫu, chữ giao diện), sự kiện `offer.aid.requested|generated|failed`, `repo.requested.kickoffMd`, `OrderDto.offerCard`
+- [x] Dùng lại khung brief-worker (consumer riêng `brief-worker-offer-aid`), không tạo `ai-worker` thứ hai: phía khách (HON-76) cũng đi theo brief-worker, tách ra khi có việc thứ ba cần. Một lần gọi LLM cho cả thẻ và gói (`generateAid`, `sanitizeCard`, `sanitizeKickoff`)
+- [x] Gọi một lần: core-api đẩy `offer.aid.requested` vào outbox ngay trong transaction đơn chuyển DRAFT → FUNDED (`requestOfferAid`), không gọi LLM trong request. Kết quả lưu vào `orders.offer_card` / `orders.kickoff` (migration 0025), ghi một lần; mở trang không gọi LLM
+- [x] Tiền freelancer nhận lấy từ `payoutVnd` của đơn (`payoutOf` lúc tạo đơn), thẻ không có trường tiền; câu nào của AI nêu tiền bị xoá. Thẻ chỉ gửi cho app freelancer (offer, bảng việc), khách và admin nhận `offerCard: null`
+- [x] An toàn: chữ khách trong `<customer_request>`/`<order_spec>` (thẻ đóng vùng bị gỡ); mọi kết quả qua zod rồi sanitize (id mốc/tiêu chí lạ bị bỏ, ký tự điều khiển, trùng, quá dài); khi ghi vào repo mọi chuỗi qua `customerText` (không mở được tiêu đề `#`, trích `>`, rào mã, `<!-- -->`); tiêu chí và mốc lấy từ đơn nên tiêu chí AI bỏ sót vẫn hiện, ghi "chưa có gợi ý"
+- [x] `docs/KICKOFF.md` do repo-worker commit (chỉ khi chưa có, chạy lại an toàn); `CLAUDE.md` chỉ thêm một dòng nhắc (`withKickoffPointer`). Không có gói thì repo y như cũ. Không tạo mã chạy sẵn (bộ khung dựng sẵn thuộc Đợt 3)
+- [x] Nhật ký `core.ai_calls` task `OFFER_AID` (model, token, độ trễ, ok) và `accepted`: nhận việc (offer hoặc bảng việc) = true, bỏ qua offer = false nếu chưa có câu trả lời; nhận sau lần bỏ của người khác thì ghi true
+- [x] Tắt/bật: `AI_OFFER_AID=0` (core-api: không xếp job; brief-worker: bỏ qua job còn lại). LLM lỗi hoặc không dùng được = không có thẻ, offer, bảng việc, nhận việc và tạo repo y như cũ
+- [x] App freelancer: `OfferCardView` ở `WaveOfferModal` và `JobBoard` ("Xem nhanh · AI gợi ý", độ khó, giờ làm, cần dùng, chỗ cần để ý); không có thẻ thì hiện đoạn tóm tắt cũ
+- [x] Test: worker (zod, sanitize, injection prompt và file repo, LLM 5xx/429/4xx/rỗng/không phải JSON, một phần hỏng), core-api (chỉ xếp job một lần, tắt cờ, ghi một lần, phần hỏng, thẻ chỉ tới coder, nhật ký accepted, repo có/không gói)
+- [ ] Chưa chạy với model thật (Qwen tự host): chỉ chạy với LLM giả. Cần đo trên staging: tỉ lệ thẻ hợp lệ, giờ ước tính so với giờ thật, độ dài `KICKOFF.md`, thời gian và token mỗi lần
+- [ ] App freelancer chưa thử trên điện thoại thật (chỉ typecheck, lint); cần xem thẻ trong modal 30 giây trên màn nhỏ
+- [ ] Đơn đã FUNDED trước khi bật chưa có thẻ và gói (không chạy bù); nếu cần thì thêm lệnh admin xếp lại job
+- [ ] Gói khởi động gắn với đơn lúc FUNDED; nếu repo được tạo lại sau khi đơn đổi đặc tả thì gói không tự soạn lại
