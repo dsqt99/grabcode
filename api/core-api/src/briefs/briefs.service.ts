@@ -5,6 +5,8 @@ import type { AIBrief } from '@grabcode/contracts';
 import {
   BRIEF_STAGES,
   BriefPreviewSchema,
+  BriefScopeCheckSchema,
+  type AiCallUsage,
   MAX_BRIEF_QUESTIONS,
   SUBJECTS,
   briefStageRank,
@@ -17,6 +19,7 @@ import {
 } from '@grabcode/contracts/schemas';
 import type { z } from 'zod';
 import { DB, type Db } from '../db/client';
+import { recordAiCall } from '../ai/aiCalls';
 import { briefJobs, outbox } from '../db/schema';
 
 type Row = typeof briefJobs.$inferSelect;
@@ -35,6 +38,7 @@ const toDto = (r: Row): BriefJob => ({
   stage: r.stage ?? null,
   // Only a finished brief has a sketch; rows from before HON-67 have none (null).
   preview: r.status === 'READY' ? (r.preview ?? null) : null,
+  scopeCheck: r.status === 'READY' ? (r.scopeCheck ?? null) : null,
   error: r.error,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
@@ -100,13 +104,14 @@ export class BriefsService {
   async markReady(
     jobId: string,
     brief: AIBrief,
-    extra: { recommendation?: BriefRecommendation | null; questions?: BriefQuestion[]; preview?: unknown } = {},
+    extra: { recommendation?: BriefRecommendation | null; questions?: BriefQuestion[]; preview?: unknown; scopeCheck?: unknown; usage?: AiCallUsage | null } = {},
   ): Promise<void> {
     const [job] = await this.db.select({ answers: briefJobs.answers }).from(briefJobs).where(eq(briefJobs.id, jobId));
     const questions = job?.answers?.length ? [] : (extra.questions ?? []).slice(0, MAX_BRIEF_QUESTIONS);
     // The worker already checked it; checked again here, a bad sketch is dropped and never blocks the brief.
     const preview = BriefPreviewSchema.safeParse(extra.preview);
-    await this.db
+    const scopeCheck = BriefScopeCheckSchema.safeParse(extra.scopeCheck);
+    const [done] = await this.db
       .update(briefJobs)
       .set({
         status: 'READY',
@@ -116,8 +121,12 @@ export class BriefsService {
         // A job made from answers never asks again, and 3 is the cap, whatever a worker sent (also checked in the worker).
         questions: questions.length ? questions : null,
         preview: preview.success ? preview.data : null,
+        scopeCheck: scopeCheck.success ? scopeCheck.data : null,
         updatedAt: sql`now()` }) // DB clock, same source as createdAt
-      .where(and(eq(briefJobs.id, jobId), eq(briefJobs.status, 'PENDING')));
+      .where(and(eq(briefJobs.id, jobId), eq(briefJobs.status, 'PENDING')))
+      .returning({ id: briefJobs.id });
+    // Logged once per applied result: a redelivered event or a cancelled job finds no PENDING row and adds nothing.
+    if (done && extra.usage) await recordAiCall(this.db, { usage: extra.usage, refId: jobId, ok: true });
   }
 
   /** Only moves forward and only while PENDING: a late or redelivered event cannot make the steps go back. */
@@ -134,10 +143,12 @@ export class BriefsService {
       );
   }
 
-  async markFailed(jobId: string, error: string): Promise<void> {
-    await this.db
+  async markFailed(jobId: string, error: string, usage?: AiCallUsage | null): Promise<void> {
+    const [done] = await this.db
       .update(briefJobs)
       .set({ status: 'FAILED', error, updatedAt: sql`now()` }) // DB clock, same source as createdAt
-      .where(and(eq(briefJobs.id, jobId), eq(briefJobs.status, 'PENDING')));
+      .where(and(eq(briefJobs.id, jobId), eq(briefJobs.status, 'PENDING')))
+      .returning({ id: briefJobs.id });
+    if (done && usage) await recordAiCall(this.db, { usage, refId: jobId, ok: false, error });
   }
 }

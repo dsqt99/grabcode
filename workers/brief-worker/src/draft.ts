@@ -6,7 +6,13 @@ import {
   BRIEF_PREVIEW_ITEMS_MAX,
   BRIEF_PREVIEW_ITEMS_MIN,
   BriefPreviewSchema,
+  BriefScopeCheckSchema,
   BRIEF_OPTIONS_MIN,
+  SCOPE_DECLINE_KINDS,
+  SCOPE_FITS,
+  SCOPE_PARTS_MAX,
+  SCOPE_SPLIT_MAX,
+  type BriefScopeCheck,
   BriefQuestionSchema,
   BriefRecommendationSchema,
   MAX_BRIEF_QUESTIONS,
@@ -38,6 +44,8 @@ export const BriefDraftSchema = z.object({
     .array(z.object({ text: z.string(), options: z.array(z.string()) }))
     .optional()
     .describe('Tối đa 3 câu hỏi về chỗ mô tả còn thiếu, mỗi câu 2-4 lựa chọn ngắn. Mảng rỗng nếu mô tả đã đủ rõ'),
+  // HON-76 A1: fit check, read as anything and cleaned by sanitizeScopeCheck(); a bad one never invalidates the draft.
+  scopeCheck: z.unknown().optional(),
   // HON-67 home: last of all, so the spec and the reported steps come first. Read as anything: a missing or malformed
   // preview never makes the draft invalid, sanitizePreview() decides what is kept. The model is shown PreviewDraftSchema.
   preview: z.unknown().optional(),
@@ -56,6 +64,22 @@ export const PreviewDraftSchema = z
     accent: z.enum(BRIEF_PREVIEW_ACCENTS).describe('Màu của bản phác'),
   })
   .describe('Nội dung minh hoạ cho bản phác sản phẩm của khách');
+
+/** The shape of `scopeCheck` the model is asked to write (only sent to the endpoint, never used to parse its answer). */
+export const ScopeCheckDraftSchema = z
+  .object({
+    fit: z.enum(SCOPE_FITS).describe('FIT = vừa một gói; BIG = hơi to; TOO_BIG = quá to cho một đơn'),
+    note: z.string().describe('Một câu lời thường, không nêu giá, số ngày hay tiền'),
+    outOfScopeParts: z.array(z.string()).describe(`Phần khách đòi mà bản demo không làm, tối đa ${SCOPE_PARTS_MAX}`),
+    split: z
+      .array(z.object({ title: z.string(), itemCode: z.string().describe('Mã gói gợi ý trong danh sách gói'), note: z.string() }))
+      .describe(`Tối đa ${SCOPE_SPLIT_MAX} đơn nối tiếp khi BIG hoặc TOO_BIG; mảng rỗng khi FIT`),
+    decline: z
+      .object({ kind: z.enum(SCOPE_DECLINE_KINDS), message: z.string(), alternative: z.string() })
+      .nullable()
+      .describe('Lời từ chối lịch sự kèm hướng đi khác; null khi nhận được việc'),
+  })
+  .describe('Kiểm xem yêu cầu có vừa một đơn của sàn không');
 
 const WEIGHTS = [20, 50, 30];
 const DEFAULT_MILESTONES = [
@@ -173,6 +197,48 @@ export function sanitizePreview(raw: unknown): BriefPreview | null {
     if (items.length < BRIEF_PREVIEW_ITEMS_MIN) return null;
     const accent = (BRIEF_PREVIEW_ACCENTS as readonly unknown[]).includes(p.accent) ? p.accent : 'cobalt';
     const parsed = BriefPreviewSchema.safeParse({ brand: line(p.brand, 40), tagline: line(p.tagline, 90), items, cta: line(p.cta, 30), accent });
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+// A sentence that states money or a delivery time is not ours to say: the price comes from the price list and the admin,
+// the date from the admin. Matches "2 triệu", "500k", "1.500.000 đ", "3 ngày", "trong 2 tuần", "giá rẻ" is allowed.
+const PROMISE = /\d[\d.,]*\s*(?:đ|₫|đồng|vnd|vnđ|triệu|tr|k|nghìn|ngàn|usd|\$|ngày|giờ|tuần|tháng|phút)(?![\p{L}])|(?:miễn phí|bảo đảm giao|cam kết giao|giao trong)/iu;
+const noPromise = (t: string) => (PROMISE.test(t) ? '' : t);
+
+/**
+ * HON-76 A1: the fit check, reduced to what we trust. Never throws: anything unusable gives null and the brief is unaffected.
+ *  - fit must be one of the three values, otherwise no check at all;
+ *  - every text: control characters removed, whitespace folded, cut at the contract's length, and dropped when it states
+ *    a price or a delivery time (a split step then keeps its title but loses its note);
+ *  - split: at most SCOPE_SPLIT_MAX, an unknown pack code becomes null (the customer picks the pack), none when fit = FIT;
+ *  - decline: needs both a message and another way forward, else it is dropped; a decline overrides FIT to TOO_BIG
+ *    (a refusal next to "fits" would contradict itself);
+ *  - the result must pass BriefScopeCheckSchema, otherwise null.
+ */
+export function sanitizeScopeCheck(raw: unknown): BriefScopeCheck | null {
+  try {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const p = raw as Record<string, unknown>;
+    if (!(SCOPE_FITS as readonly unknown[]).includes(p.fit)) return null;
+    const objs = (v: unknown) => (Array.isArray(v) ? (v as unknown[]) : []).map((x) => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {}));
+    const text = (t: unknown, max: number) => noPromise(line(t, max));
+    let fit = p.fit as BriefScopeCheck['fit'];
+    const d = p.decline && typeof p.decline === 'object' && !Array.isArray(p.decline) ? (p.decline as Record<string, unknown>) : null;
+    const kind = d && (SCOPE_DECLINE_KINDS as readonly unknown[]).includes(d.kind) ? (d.kind as (typeof SCOPE_DECLINE_KINDS)[number]) : null;
+    const decline = kind && text(d?.message, 300) && text(d?.alternative, 300) ? { kind, message: text(d?.message, 300), alternative: text(d?.alternative, 300) } : null;
+    if (decline && fit === 'FIT') fit = 'TOO_BIG';
+    const split =
+      fit === 'FIT'
+        ? []
+        : objs(p.split)
+            .map((x) => ({ title: line(x.title, 80), itemCode: menuItemOf(line(x.itemCode, 60))?.code ?? null, note: text(x.note, 160) }))
+            .filter((x) => x.title && !PROMISE.test(x.title))
+            .slice(0, SCOPE_SPLIT_MAX);
+    const parts = (Array.isArray(p.outOfScopeParts) ? (p.outOfScopeParts as unknown[]) : []).map((t) => text(t, 160)).filter(Boolean).slice(0, SCOPE_PARTS_MAX);
+    const parsed = BriefScopeCheckSchema.safeParse({ fit, note: text(p.note, 300), outOfScopeParts: parts, split, decline });
     return parsed.success ? parsed.data : null;
   } catch {
     return null;

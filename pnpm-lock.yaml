@@ -249,6 +249,31 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
+  workers/ai-worker:
+    dependencies:
+      '@grabcode/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      nats:
+        specifier: ^2.29.0
+        version: 2.29.3
+      postgres:
+        specifier: ^4.1.1
+        version: 4.1.1
+      zod:
+        specifier: ^4.1.0
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      tsx:
+        specifier: ^4.19.0
+        version: 4.23.15
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
   workers/brief-worker:
     dependencies:
       '@grabcode/contracts':

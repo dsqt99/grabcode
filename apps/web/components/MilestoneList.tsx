@@ -1,4 +1,5 @@
-import type { Milestone } from '@grabcode/contracts';
+import type { AcceptanceCriterion, Milestone } from '@grabcode/contracts';
+import AcceptanceReport from './AcceptanceReport';
 import { formatTime } from '../lib/orderView';
 import { formatVnd } from '../lib/pricing';
 
@@ -73,8 +74,11 @@ export function SubmittedMilestone({
   onReview,
   amountOf,
   paysOnApproval = () => true,
+  criteria = [],
 }: {
   milestone: Milestone;
+  /** Acceptance criteria of the spec (HON-76 A4): shown as the report under the freelancer's note. */
+  criteria?: AcceptanceCriterion[];
   onReview?: (milestoneId: string, approve: boolean) => void;
   amountOf?: (milestoneId: string) => number;
   paysOnApproval?: (milestoneId: string) => boolean;
@@ -104,6 +108,7 @@ export function SubmittedMilestone({
       {m.note && <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-700">Ghi chú của freelancer: “{m.note}”</p>}
       {m.qa && <span className={QA[m.qa.status].cls}>{QA[m.qa.status].label}</span>}
       <QaDetails m={m} />
+      <AcceptanceReport milestone={m} criteria={criteria} />
       {!paysOnApproval(m.id) && <p className="help">Tiền mốc cuối trả khi bạn nghiệm thu cả đơn.</p>}
       {onReview && <ReviewActions m={m} approveLabel={approveLabelOf(m, amountOf, paysOnApproval)} onReview={onReview} />}
     </section>

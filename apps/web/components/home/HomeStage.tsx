@@ -6,6 +6,7 @@ import { BRAND } from '@grabcode/contracts';
 import { MAX_ORDER_VND, type BriefStage } from '@grabcode/contracts/schemas';
 import { useAuth } from '@grabcode/auth-ui';
 import { AI_DATA_NOTICE } from '../../lib/aiNotice';
+import { ScopeCheckCard } from '../ScopeCheckCard';
 import { ordersApiEnabled, requestBrief, type BriefOutcome } from '../../lib/api';
 import { usableQuestions } from '../../lib/briefQuestions';
 import { laterStage, stepStates } from '../../lib/briefStages';
@@ -347,7 +348,7 @@ export default function HomeStage() {
     if (!result) return;
     // The order page must show this spec, not an older draft of the same request left in this tab.
     clearDraft();
-    saveHandoff({ prompt: result.prompt, brief: result.brief, recommendation: result.recommendation, questions: result.questions });
+    saveHandoff({ prompt: result.prompt, brief: result.brief, recommendation: result.recommendation, questions: result.questions, scopeCheck: result.scopeCheck });
     // No `item` in the URL: the pack stays the one this page showed (the AI's proposal, or the keyword guess).
     router.push(`/order/new?${new URLSearchParams({ prompt: result.prompt }).toString()}`);
   };
@@ -566,6 +567,8 @@ export default function HomeStage() {
                       <p className="text-sm text-stone-200">AI chưa chọn được gói phù hợp cho yêu cầu này. Bạn chọn gói ở bước sau; mỗi đơn tối đa {money(MAX_ORDER_VND)}.</p>
                     )}
                   </div>
+
+                  <ScopeCheckCard check={result.scopeCheck} tone="dark" />
 
                   <button type="button" onClick={proceed} className="mt-5 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-white px-6 font-display text-base font-semibold text-brand-900 transition hover:bg-brand-50 active:scale-[0.98]">
                     Chỉnh đặc tả & đặt đơn

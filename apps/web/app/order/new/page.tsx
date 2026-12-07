@@ -5,9 +5,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_ORDER_VND, estimateOrder, normalizeVnPhone, payoutOf } from '@grabcode/contracts/schemas';
 import { eventBus, type AIBrief, type Order, type WaveOffer } from '@grabcode/contracts';
-import type { BriefAnswer, BriefQuestion, BriefRecommendation, BriefStage } from '@grabcode/contracts/schemas';
+import type { BriefAnswer, BriefQuestion, BriefRecommendation, BriefScopeCheck, BriefStage } from '@grabcode/contracts/schemas';
 import AIBriefViewer from '../../../components/AIBriefViewer';
 import AIQuestions from '../../../components/AIQuestions';
+import { ScopeCheckCard } from '../../../components/ScopeCheckCard';
 import ConfirmSheet from '../../../components/ConfirmSheet';
 import EscrowCheckout from '../../../components/EscrowCheckout';
 import Navbar from '../../../components/Navbar';
@@ -50,6 +51,8 @@ function NewOrder() {
   const [rec, setRec] = useState<BriefRecommendation | null>(null);
   /** HON-69 R2: questions the customer has not answered or skipped yet. */
   const [questions, setQuestions] = useState<BriefQuestion[]>([]);
+  /** HON-76 A1: the AI's fit check of the analysed request (advice only). */
+  const [scopeCheck, setScopeCheck] = useState<BriefScopeCheck | null>(null);
   /** HON-69 R4: step the AI is really on (null = the server reports none: seconds + Dừng only). */
   const [stage, setStage] = useState<BriefStage | null>(null);
   /** Answers waiting for the next analysis, with the request they belong to; kept until it succeeds so "Thử lại" resends them. */
@@ -102,6 +105,7 @@ function NewOrder() {
         setItemChosen(d.itemChosen);
         setRec(d.rec);
         setQuestions(d.questions);
+        setScopeCheck(d.scopeCheck ?? null);
         if (d.current) {
           setCurrent(d.current);
           setAi(d.ai ?? d.current);
@@ -118,6 +122,7 @@ function NewOrder() {
         if (!chosen) setItemCode(pick.itemCode);
         setRec(pick.reason && pick.itemCode ? { itemCode: pick.itemCode, reason: pick.reason } : null);
         setQuestions(h.questions);
+        setScopeCheck(h.scopeCheck ?? null);
         const version = { brief: h.brief, prompt: asked };
         setCurrent(version);
         setAi(version);
@@ -147,7 +152,7 @@ function NewOrder() {
       if (!c.signal.aborted) setStage((p) => laterStage(p, s));
     })
       // No API configured (local demo): simulated 2s analysis with the template brief, no proposal, no questions.
-      .then((o) => o ?? new Promise<BriefOutcome>((r) => setTimeout(() => r({ brief: genBrief(asked, sampleItem, templateId, framework), recommendation: null, questions: [], preview: null }), 2000)))
+      .then((o) => o ?? new Promise<BriefOutcome>((r) => setTimeout(() => r({ brief: genBrief(asked, sampleItem, templateId, framework), recommendation: null, questions: [], preview: null, scopeCheck: null }), 2000)))
       .then(
         (o) => {
           if (c.signal.aborted) return;
@@ -161,6 +166,7 @@ function NewOrder() {
           setRec(pick.reason && pick.itemCode ? { itemCode: pick.itemCode, reason: pick.reason } : null);
           const qs = usableQuestions(o.questions);
           setQuestions(qs);
+          setScopeCheck(o.scopeCheck);
           setAnnounce(qs.length ? `Đã soạn xong đặc tả. AI có ${qs.length} câu hỏi thêm, không bắt buộc.` : 'Đã soạn xong đặc tả.');
           const version = { brief: b, prompt: asked };
           setCurrent(version);
@@ -192,10 +198,10 @@ function NewOrder() {
 
   useEffect(() => {
     if (!hydrated) return; // never overwrite a saved draft before it has been restored
-    saveDraft({ seed, prompt, current, ai, itemCode, itemChosen, rec, questions });
+    saveDraft({ seed, prompt, current, ai, itemCode, itemChosen, rec, questions, scopeCheck });
     // From here the draft (tied to this account) carries the brief; the home page's copy is no longer needed.
     if (current) clearHandoff();
-  }, [hydrated, seed, prompt, current, ai, itemCode, itemChosen, rec, questions]);
+  }, [hydrated, seed, prompt, current, ai, itemCode, itemChosen, rec, questions, scopeCheck]);
 
   const openConfirm = () => {
     // randomUUID needs a secure context (https / localhost); without it the order goes out keyless, as before HON-73.
@@ -372,6 +378,7 @@ function NewOrder() {
                 </div>
               </div>
             )}
+            {!analyzing && !stale && <ScopeCheckCard check={scopeCheck} tone="light" />}
             {!analyzing && questions.length > 0 && !stale && (
               <AIQuestions
                 key={questions.map((q) => q.id + q.text).join('|')}

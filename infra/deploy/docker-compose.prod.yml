@@ -77,6 +77,11 @@ services:
     <<: *node-service
     build: { context: ../.., dockerfile: infra/node-service.Dockerfile, args: { PKG: '@grabcode/brief-worker' } }
 
+  # AI tasks tied to an order (acceptance report, later chat assist; HON-76). Optional: without it the customer just sees the plain table.
+  ai-worker:
+    <<: *node-service
+    build: { context: ../.., dockerfile: infra/node-service.Dockerfile, args: { PKG: '@grabcode/ai-worker' } }
+
   # Ops notices to Telegram (TELEGRAM_* in .env.production; logged only when unset) and WebPush (VAPID_*; off when unset).
   notifier:
     <<: *node-service

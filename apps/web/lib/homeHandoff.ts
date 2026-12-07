@@ -1,6 +1,7 @@
 import type { AIBrief } from '@grabcode/contracts';
-import { AIBriefSchema, BriefRecommendationSchema, type BriefQuestion, type BriefRecommendation } from '@grabcode/contracts/schemas';
+import { AIBriefSchema, BriefRecommendationSchema, type BriefQuestion, type BriefRecommendation, type BriefScopeCheck } from '@grabcode/contracts/schemas';
 import { usableQuestions } from './briefQuestions';
+import { usableScopeCheck } from './scopeCheck';
 
 // The AI already wrote a brief on the home page, before login (HON-67 "trang chủ là chỗ sản phẩm chạy"). It travels to
 // /order/new in sessionStorage so the order page shows it at once instead of asking the AI a second time. It cannot ride
@@ -15,6 +16,8 @@ export interface HomeHandoff {
   brief: AIBrief;
   recommendation: BriefRecommendation | null;
   questions: BriefQuestion[];
+  /** HON-76 A1; absent in a handoff saved by an older page. */
+  scopeCheck?: BriefScopeCheck | null;
 }
 
 /** Stored text -> handoff, only for the same request and only when it still passes the contract (a deploy may sit in between). */
@@ -29,6 +32,7 @@ export function parseHandoff(raw: string | null, prompt: string): HomeHandoff | 
       brief: brief.data as AIBrief,
       recommendation: BriefRecommendationSchema.safeParse(d.recommendation).data ?? null,
       questions: usableQuestions(d.questions),
+      scopeCheck: usableScopeCheck(d.scopeCheck),
     };
   } catch {
     return null;

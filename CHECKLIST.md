@@ -327,6 +327,31 @@ Founder khen trang chủ hạt sáng nhưng phần bản phác "demo" không h�
 - [x] Hàng câu mẫu ở trang chủ không còn thanh cuộn ngang (founder góp ý 2/12/2026): máy tính xếp 2 x 2 bốn câu đầu; điện thoại và máy tính bảng vuốt ngang, ẩn thanh (`.no-scrollbar`)
 - [x] Bỏ ảnh bìa khỏi nền trang chủ (founder 2/12/2026: "lỗi quá"): nền chỉ còn navy `#070b43`, ánh sáng và lưới; hạt sáng vẫn dùng màu cyan/mint lấy từ ảnh. Xoá `apps/web/public/brand/`; bản gốc vẫn ở `assets/brand/anh-bia.jpg`
 
-## AI/LLM Đợt 0: đo AI hiện có với model thật (HON-75) — branch `chore/hon-75-ai-eval-harness`
-- [x] Bộ đo `workers/brief-worker/scripts/ai-eval.ts` (24 yêu cầu: 8 gói, mơ hồ, quá to, chèn chỉ dẫn; đo JSON/khoá/gói/giới hạn/độ trễ/token). Chạy: `pnpm --filter @grabcode/brief-worker eval:ai`.
-- [ ] Chạy bộ đo với model tự host thật: CHẶN, thiếu `LLM_API_KEY` (endpoint mặc định trả 401) và chưa có địa chỉ staging. Founder cần cấp khoá.
+## AI/LLM Đợt 1 phía khách (HON-76, founder duyệt 6/12/2026, chỉ model tự host) — A1 branch `feat/hon-76-a1-scope-fit`
+
+Ba PR nhỏ: A1 kiểm vừa sức và tách đơn (PR này), A4 báo cáo nghiệm thu, C1 chat có trợ lý. PR này cũng đặt nền dùng chung: bảng nhật ký `core.ai_calls`.
+
+- [x] Contract trước: `BriefScopeCheckSchema` (`fit` FIT/BIG/TOO_BIG, `note`, `outOfScopeParts` tối đa 5, `split` tối đa 3 đơn nối tiếp kèm mã gói, `decline` FULL_PRODUCT/PROHIBITED kèm hướng đi khác), `AiCallUsageSchema`; thêm vào `BriefJob`, `brief.generated`, `brief.failed`. Trần 2.990.000 đ ở API không đổi
+- [x] brief-worker hỏi `scopeCheck` trong cùng một lần gọi với đặc tả (không thêm job riêng; chưa cần `ai-worker` chung vì A1 chung prompt, chung model với bản đặc tả). `sanitizeScopeCheck` lọc lại bằng mã: `fit` sai = bỏ cả khối; câu nào nêu giá, tiền hay số ngày/giờ bị xoá (AI không được hứa giá, ngày); mã gói lạ = null; FIT không kèm tách đơn; từ chối cần đủ lời + hướng khác và ép FIT thành TOO_BIG. Khối hỏng chỉ mất phần kiểm, không mất đặc tả
+- [x] Chữ khách và câu trả lời nằm trong vùng `<customer_request>`/`<customer_answers>`; thẻ đóng vùng trong chữ khách bị gỡ (`fence`)
+- [x] Tắt/bật: `AI_SCOPE_CHECK=0` ở brief-worker = không hỏi, luồng cũ y nguyên. LLM lỗi = luồng cũ (đặc tả vẫn ra, không có thẻ)
+- [x] Nhật ký `core.ai_calls` (migration 0024): tác vụ, model, token vào/ra, độ trễ, ok/lỗi, `accepted` (null cho tới khi người dùng nhận hoặc bỏ gợi ý; A4 và C1 sẽ ghi). Worker gửi `usage` kèm kết quả, core-api ghi đúng một dòng cho mỗi kết quả được áp dụng; job đã huỷ hoặc sự kiện gửi lại không thêm dòng. Endpoint không trả token thì lưu null, không đoán
+- [x] Web: `ScopeCheckCard` ở trang chủ và `/order/new` (lời thường, tên gói chứ không có giá, câu "giá và ngày giao do bảng giá và quản trị viên quyết"); đi theo handoff và bản nháp đơn
+- [x] Test: zod, sanitize, ca injection (ký tự điều khiển, đóng vùng dữ liệu, lời hứa giá), LLM hỏng/tắt, nhật ký, contract
+- [ ] Chưa chạy với model thật (Qwen tự host) trong PR này: mới chạy với LLM giả. Cần đo trên staging: tỉ lệ FIT/BIG/TOO_BIG với 20 mô tả mẫu, `scopeCheck` có đủ khoá không, thời gian ra đặc tả tăng bao nhiêu, token mỗi lần
+- [ ] Ca PROHIBITED dựa vào model nhận ra; chưa có bộ lọc từ khoá bằng mã. Brief vẫn ra bình thường, chỉ có thẻ báo. Cần founder/Legal cho danh sách nội dung cấm chính thức
+- [ ] "Hoàn tác" về bản AI cũ chưa đổi thẻ vừa sức theo bản đó
+
+## AI/LLM Đợt 1 phía khách: A4 báo cáo nghiệm thu (HON-76) — branch `feat/hon-76-a4-acceptance-report` (xếp trên A1)
+
+- [x] Contract trước: `packages/contracts/src/schemas/acceptance.ts` (`CriterionClaim`, `buildAcceptanceRows`, `cleanReportText`), `claims` ở body nộp mốc và ở `Milestone`, `aiReport` ở `Milestone`, sự kiện `ai.report.requested` / `ai.report.completed`
+- [x] Freelancer khai từng tiêu chí khi nộp mốc (Đã xong / Làm một phần / Chưa làm được + ghi chú hoặc link). Bảng dựng bằng code từ lời khai: "xong + có bằng chứng", "xong, chưa có bằng chứng", "một phần", "chưa làm được", "chưa kiểm được: coder chưa khai". QA Gate của qa-worker hiện cạnh bảng như cũ (kết quả cả mốc, không theo từng tiêu chí)
+- [x] `workers/ai-worker` mới (dùng chung cho C1): nhận `ai.report.requested`, hỏi Qwen tự host một lần, trả `ai.report.completed`. AI chỉ viết lại thành câu lời thường; trạng thái từng dòng do code chốt. Bộ lọc `cleanReportText` (chạy ở worker và chạy lại ở core-api): bỏ câu nói "đạt/hoàn thành" cho dòng chưa có bằng chứng, câu nói "đã kiểm/đã thử", link, id lạ; tóm tắt bị bỏ nếu nói "đạt" khi còn dòng chưa chứng minh
+- [x] Chữ tiêu chí, ghi chú, bằng chứng nằm trong vùng `<milestone_data>` (dữ liệu, không phải chỉ dẫn); thẻ đóng vùng bị gỡ. `claims`/`aiReport` do khách gửi lúc tạo đơn bị `freshBrief` xoá; sửa lại hoặc nộp lại xoá bản AI cũ
+- [x] Tắt/bật: `AI_ACCEPTANCE_REPORT=0` ở core-api (không gửi yêu cầu) và ở ai-worker (nhận rồi bỏ qua). LLM lỗi hoặc không có `ai-worker`: bảng vẫn hiện đủ, chỉ thiếu câu AI; nộp mốc và duyệt mốc không đổi
+- [x] Nhật ký `core.ai_calls`: một dòng cho mỗi kết quả áp dụng (token, độ trễ, ok/lỗi). `accepted` của A4 = khách bấm "Duyệt" (true) hay "Yêu cầu sửa" (false) sau khi đọc báo cáo có câu AI. Đây là đo kết cục, chưa phải đo "AI viết có đúng ý không"
+- [x] Web: `AcceptanceReport` trong khối "Chờ bạn duyệt" của trang đơn, có câu nhắc "báo cáo này chưa phải là đã có người kiểm"; coder: form nộp mốc có phần khai từng tiêu chí
+- [x] Test: bảng và bộ lọc (core-api `acceptance-report.test.ts`), nộp mốc, áp kết quả, kết quả cũ/gửi lại/lỗi, ca injection ở prompt và ở kết quả (ai-worker `report.test.ts`)
+- [ ] Chưa chạy với model thật (Qwen tự host): mới chạy với LLM giả. Cần đo trên staging: câu AI có bám lời khai không, bao nhiêu % bị bộ lọc cắt, token và thời gian mỗi lần
+- [ ] Chưa dùng trình duyệt tự động nên chưa ai thật sự mở sản phẩm; chưa có QA theo từng tiêu chí (phiên bản sau)
+- [ ] Cần thêm dịch vụ `ai-worker` vào chỗ chạy staging/prod (đã thêm vào `infra/deploy/docker-compose.prod.yml`; founder chạy deploy)
