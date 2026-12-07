@@ -7,6 +7,7 @@
     "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
     "start": "tsx --env-file-if-exists=../../.env src/main.ts",
     "typecheck": "tsc --noEmit",
+    "eval:ai": "tsx --env-file-if-exists=../../.env scripts/ai-eval.ts",
     "test": "tsx --test src/draft.test.ts src/llm.test.ts"
   },
   "dependencies": {
