@@ -25,6 +25,8 @@ export interface Milestone {
   deliveryUrl?: string; // demo / repo / file link handed in on submit
   note?: string; // coder's submit note or the customer's revision request
   qa?: QaResult; // QA Gate of the last submit
+  claims?: { criterionId: string; status: 'MET' | 'PARTIAL' | 'NOT_MET'; evidence?: string | null }[]; // coder's per-criterion claims on the last submit (HON-76 A4)
+  aiReport?: { summary: string | null; rows: { criterionId: string; plain: string }[]; forSubmittedAt: string; model: string | null }; // AI plain-words table (HON-76 A4)
 }
 
 export interface AcceptanceCriterion {

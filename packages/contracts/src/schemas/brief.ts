@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MenuItemCodeSchema } from './pricing';
+import { AcceptanceAiTextSchema, CriterionClaimsSchema } from './acceptance';
 
 // Runtime contract for the brief-generation flow (web -> core-api -> brief-worker -> core-api).
 // Generated OpenAPI / JSON Schema files under contracts/openapi and contracts/events come from these.
@@ -41,6 +42,10 @@ export const MilestoneSchema = z.object({
   note: z.string().optional(),
   /** QA Gate of the last submit; absent when the order has no repo. */
   qa: QaResultSchema.optional(),
+  /** HON-76 A4: what the coder declared per acceptance criterion on the last submit. */
+  claims: CriterionClaimsSchema.optional(),
+  /** HON-76 A4: plain-words version of the acceptance table, written by the AI for the last submit; absent = none (the table still shows). */
+  aiReport: AcceptanceAiTextSchema.optional(),
 });
 
 export const AcceptanceCriterionSchema = z.object({

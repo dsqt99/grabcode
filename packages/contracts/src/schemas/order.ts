@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CriterionClaimsSchema } from './acceptance';
 import { AIBriefSchema, OrderTierSchema } from './brief';
 import { VnPhoneSchema } from './phone';
 import { MenuItemCodeSchema } from './pricing';
@@ -113,6 +114,8 @@ export const MilestoneSubmitSchema = z
     commitHash: z.string().regex(/^[0-9a-f]{7,40}$/).nullish(),
     deliveryUrl: HttpUrlSchema.nullish(),
     note: z.string().trim().max(2000).optional(),
+    /** HON-76 A4: per acceptance criterion, what the coder says he did and the proof (note or link). Optional. */
+    claims: CriterionClaimsSchema.optional(),
   })
   .refine((b) => !!(b.commitHash || b.deliveryUrl || b.note), { message: 'Add a delivery link, a commit or a note', path: ['deliveryUrl'] });
 

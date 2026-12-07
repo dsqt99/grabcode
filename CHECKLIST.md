@@ -341,3 +341,17 @@ Ba PR nhỏ: A1 kiểm vừa sức và tách đơn (PR này), A4 báo cáo nghi�
 - [ ] Chưa chạy với model thật (Qwen tự host) trong PR này: mới chạy với LLM giả. Cần đo trên staging: tỉ lệ FIT/BIG/TOO_BIG với 20 mô tả mẫu, `scopeCheck` có đủ khoá không, thời gian ra đặc tả tăng bao nhiêu, token mỗi lần
 - [ ] Ca PROHIBITED dựa vào model nhận ra; chưa có bộ lọc từ khoá bằng mã. Brief vẫn ra bình thường, chỉ có thẻ báo. Cần founder/Legal cho danh sách nội dung cấm chính thức
 - [ ] "Hoàn tác" về bản AI cũ chưa đổi thẻ vừa sức theo bản đó
+
+## AI/LLM Đợt 1 phía khách: A4 báo cáo nghiệm thu (HON-76) — branch `feat/hon-76-a4-acceptance-report` (xếp trên A1)
+
+- [x] Contract trước: `packages/contracts/src/schemas/acceptance.ts` (`CriterionClaim`, `buildAcceptanceRows`, `cleanReportText`), `claims` ở body nộp mốc và ở `Milestone`, `aiReport` ở `Milestone`, sự kiện `ai.report.requested` / `ai.report.completed`
+- [x] Freelancer khai từng tiêu chí khi nộp mốc (Đã xong / Làm một phần / Chưa làm được + ghi chú hoặc link). Bảng dựng bằng code từ lời khai: "xong + có bằng chứng", "xong, chưa có bằng chứng", "một phần", "chưa làm được", "chưa kiểm được: coder chưa khai". QA Gate của qa-worker hiện cạnh bảng như cũ (kết quả cả mốc, không theo từng tiêu chí)
+- [x] `workers/ai-worker` mới (dùng chung cho C1): nhận `ai.report.requested`, hỏi Qwen tự host một lần, trả `ai.report.completed`. AI chỉ viết lại thành câu lời thường; trạng thái từng dòng do code chốt. Bộ lọc `cleanReportText` (chạy ở worker và chạy lại ở core-api): bỏ câu nói "đạt/hoàn thành" cho dòng chưa có bằng chứng, câu nói "đã kiểm/đã thử", link, id lạ; tóm tắt bị bỏ nếu nói "đạt" khi còn dòng chưa chứng minh
+- [x] Chữ tiêu chí, ghi chú, bằng chứng nằm trong vùng `<milestone_data>` (dữ liệu, không phải chỉ dẫn); thẻ đóng vùng bị gỡ. `claims`/`aiReport` do khách gửi lúc tạo đơn bị `freshBrief` xoá; sửa lại hoặc nộp lại xoá bản AI cũ
+- [x] Tắt/bật: `AI_ACCEPTANCE_REPORT=0` ở core-api (không gửi yêu cầu) và ở ai-worker (nhận rồi bỏ qua). LLM lỗi hoặc không có `ai-worker`: bảng vẫn hiện đủ, chỉ thiếu câu AI; nộp mốc và duyệt mốc không đổi
+- [x] Nhật ký `core.ai_calls`: một dòng cho mỗi kết quả áp dụng (token, độ trễ, ok/lỗi). `accepted` của A4 = khách bấm "Duyệt" (true) hay "Yêu cầu sửa" (false) sau khi đọc báo cáo có câu AI. Đây là đo kết cục, chưa phải đo "AI viết có đúng ý không"
+- [x] Web: `AcceptanceReport` trong khối "Chờ bạn duyệt" của trang đơn, có câu nhắc "báo cáo này chưa phải là đã có người kiểm"; coder: form nộp mốc có phần khai từng tiêu chí
+- [x] Test: bảng và bộ lọc (core-api `acceptance-report.test.ts`), nộp mốc, áp kết quả, kết quả cũ/gửi lại/lỗi, ca injection ở prompt và ở kết quả (ai-worker `report.test.ts`)
+- [ ] Chưa chạy với model thật (Qwen tự host): mới chạy với LLM giả. Cần đo trên staging: câu AI có bám lời khai không, bao nhiêu % bị bộ lọc cắt, token và thời gian mỗi lần
+- [ ] Chưa dùng trình duyệt tự động nên chưa ai thật sự mở sản phẩm; chưa có QA theo từng tiêu chí (phiên bản sau)
+- [ ] Cần thêm dịch vụ `ai-worker` vào chỗ chạy staging/prod (đã thêm vào `infra/deploy/docker-compose.prod.yml`; founder chạy deploy)

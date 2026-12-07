@@ -34,6 +34,8 @@ import {
   PayoutRequestedEventSchema,
   RepoHandoverRequestedEventSchema,
   RepoHandedOverEventSchema,
+  AiReportRequestedEventSchema,
+  AiReportCompletedEventSchema,
   SUBJECTS,
 } from '../src/schemas/events.ts';
 import {
@@ -767,6 +769,8 @@ for (const subject of [SUBJECTS.DISPATCH_REQUESTED, SUBJECTS.DISPATCH_OFFERED, S
 for (const subject of [SUBJECTS.MILESTONE_SUBMITTED, SUBJECTS.MILESTONE_APPROVED, SUBJECTS.MILESTONE_REJECTED]) write(`events/${subject}.schema.json`, schema(MilestoneEventSchema));
 write('events/qa.requested.schema.json', schema(QaRequestedEventSchema));
 write('events/qa.completed.schema.json', schema(QaCompletedEventSchema));
+write('events/ai.report.requested.schema.json', schema(AiReportRequestedEventSchema));
+write('events/ai.report.completed.schema.json', schema(AiReportCompletedEventSchema));
 write('events/deploy.requested.schema.json', schema(DeployRequestedEventSchema));
 write('events/deploy.ready.schema.json', schema(DeployReadyEventSchema));
 write('events/deploy.failed.schema.json', schema(DeployFailedEventSchema));
