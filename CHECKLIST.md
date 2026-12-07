@@ -341,6 +341,7 @@ Ba PR nhỏ: A1 kiểm vừa sức và tách đơn (PR này), A4 báo cáo nghi�
 - [ ] Chưa chạy với model thật (Qwen tự host) trong PR này: mới chạy với LLM giả. Cần đo trên staging: tỉ lệ FIT/BIG/TOO_BIG với 20 mô tả mẫu, `scopeCheck` có đủ khoá không, thời gian ra đặc tả tăng bao nhiêu, token mỗi lần
 - [ ] Ca PROHIBITED dựa vào model nhận ra; chưa có bộ lọc từ khoá bằng mã. Brief vẫn ra bình thường, chỉ có thẻ báo. Cần founder/Legal cho danh sách nội dung cấm chính thức
 - [ ] "Hoàn tác" về bản AI cũ chưa đổi thẻ vừa sức theo bản đó
+- [x] Sửa lockfile hỏng sau khi gộp #73 và #75 (HON-75, branch `fix/hon-75-lockfile-ai-worker`): `workers/ai-worker` còn `postgres ^4.1.1` trong khi cả cây đã lên 4.2.0, làm `pnpm install --frozen-lockfile` trong Docker deploy-staging lỗi `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`. Đã đồng bộ `^4.2.0` và tạo lại lockfile; `pnpm install --frozen-lockfile` đạt
 
 ## AI/LLM Đợt 1 phía khách: A4 báo cáo nghiệm thu (HON-76) — branch `feat/hon-76-a4-acceptance-report` (xếp trên A1)
 
