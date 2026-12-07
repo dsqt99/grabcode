@@ -84,7 +84,7 @@ export async function recordOfferOutcome(db: Db, orderId: string, accepted: bool
     if (!o?.callId || !o.card) return;
     const [call] = await db.select({ accepted: aiCalls.accepted }).from(aiCalls).where(eq(aiCalls.id, o.callId));
     if (!call || call.accepted === true || (call.accepted === false && !accepted)) return;
-    await markAiCallAccepted(db, o.callId, accepted);
+    await markAiCallAccepted(db, o.callId, accepted, true);
   } catch {
     /* logging never blocks taking a job */
   }

@@ -31,9 +31,12 @@ export async function recordAiCall(
   }
 }
 
-/** The person it was shown to took (true) or left (false) the suggestion. Only the first answer counts. */
-export async function markAiCallAccepted(db: Db, id: string, accepted: boolean): Promise<void> {
-  await db.update(aiCalls).set({ accepted }).where(and(eq(aiCalls.id, id), isNull(aiCalls.accepted)));
+/**
+ * The person it was shown to took (true) or left (false) the suggestion. Only the first answer counts, unless the caller
+ * passes `overwrite` (the offer card: a later claim by someone else overrides an earlier decline, see recordOfferOutcome).
+ */
+export async function markAiCallAccepted(db: Db, id: string, accepted: boolean, overwrite = false): Promise<void> {
+  await db.update(aiCalls).set({ accepted }).where(overwrite ? eq(aiCalls.id, id) : and(eq(aiCalls.id, id), isNull(aiCalls.accepted)));
 }
 
 /**
