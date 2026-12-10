@@ -2,3 +2,4 @@
 export * from './auth';
 export * from './RequireAuth';
 export * from './BrandMark';
+export * from './useChatAssist';

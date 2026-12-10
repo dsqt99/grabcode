@@ -4,6 +4,7 @@ import { AIBriefSchema } from './brief';
 
 export * from './brief';
 export * from './acceptance';
+export * from './assist';
 export * from './events';
 export * from './auth';
 export * from './phone';
@@ -15,6 +16,7 @@ export * from './dispatch';
 export * from './realtime';
 export * from './admin';
 export * from './claudeMd';
+export * from './offerAid';
 
 // Compile-time guard: hand-written AIBrief interface and the runtime schema must stay identical.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

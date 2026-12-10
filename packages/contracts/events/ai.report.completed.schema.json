@@ -92,7 +92,8 @@
                   "enum": [
                     "BRIEF",
                     "ACCEPTANCE_REPORT",
-                    "CHAT_ASSIST"
+                    "CHAT_ASSIST",
+                    "OFFER_AID"
                   ]
                 },
                 "model": {

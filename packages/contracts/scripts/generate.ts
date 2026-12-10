@@ -12,6 +12,9 @@ import {
 } from '../src/schemas/brief.ts';
 import {
   BriefFailedEventSchema,
+  OfferAidRequestedEventSchema,
+  OfferAidGeneratedEventSchema,
+  OfferAidFailedEventSchema,
   BriefProgressEventSchema,
   BriefGeneratedEventSchema,
   BriefRequestedEventSchema,
@@ -36,6 +39,9 @@ import {
   RepoHandedOverEventSchema,
   AiReportRequestedEventSchema,
   AiReportCompletedEventSchema,
+  AiChatRequestedEventSchema,
+  AiChatCompletedEventSchema,
+  ChatFlaggedEventSchema,
   SUBJECTS,
 } from '../src/schemas/events.ts';
 import {
@@ -72,6 +78,7 @@ import {
   RefundAccountSchema,
 } from '../src/schemas/order.ts';
 import { OrderRepoSchema, RepoCreateSchema, RepoHandoverSchema } from '../src/schemas/repo.ts';
+import { AssistAnswerSchema, AssistCreateSchema, AssistJobSchema, ScopeFlagListSchema } from '../src/schemas/assist.ts';
 import { ChatListSchema, ChatMessageSchema, ChatSendSchema, RealtimeHintSchema, RealtimeTokenSchema } from '../src/schemas/realtime.ts';
 import {
   AddRoleSchema,
@@ -403,6 +410,46 @@ write('openapi/core-api.openapi.json', {
         },
       },
     },
+    '/v1/orders/{id}/assist': {
+      post: {
+        operationId: 'createAssistJob',
+        summary: 'Chat assistant (HON-76 C1): ask for a rewrite of a draft or a summary of the thread. Async: poll GET /v1/orders/{id}/assist/{jobId}. Suggestion only; nothing is sent.',
+        parameters: [orderId],
+        requestBody: { required: true, content: json('AssistCreate') },
+        responses: {
+          '202': { description: 'Accepted', content: json('AssistJob') },
+          '400': { description: 'Validation error', content: json('ErrorResponse') },
+          '401': unauthorized,
+          '404': { description: 'Not a party of the order', content: json('ErrorResponse') },
+          '503': { description: 'The assistant is switched off', content: json('ErrorResponse') },
+        },
+      },
+    },
+    '/v1/orders/{id}/assist/flags': {
+      get: {
+        operationId: 'listScopeFlags',
+        summary: 'Customer messages the assistant thinks ask for more than the spec (both parties see them). A suggestion only.',
+        parameters: [orderId],
+        responses: { '200': { description: 'OK', content: json('ScopeFlagList') }, '401': unauthorized, '404': { description: 'Not found', content: json('ErrorResponse') } },
+      },
+    },
+    '/v1/orders/{id}/assist/{jobId}': {
+      get: {
+        operationId: 'getAssistJob',
+        summary: 'Result of a chat assist job asked by the caller.',
+        parameters: [orderId, { name: 'jobId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: { '200': { description: 'OK', content: json('AssistJob') }, '401': unauthorized, '404': { description: 'Not found', content: json('ErrorResponse') } },
+      },
+    },
+    '/v1/orders/{id}/assist/{jobId}/answer': {
+      post: {
+        operationId: 'answerAssistJob',
+        summary: 'The person took (true) or left (false) the suggestion. Recorded in core.ai_calls to measure quality; only the first answer counts.',
+        parameters: [orderId, { name: 'jobId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: { required: true, content: json('AssistAnswer') },
+        responses: { '204': { description: 'Recorded' }, '400': { description: 'Validation error', content: json('ErrorResponse') }, '401': unauthorized, '404': { description: 'Not found', content: json('ErrorResponse') } },
+      },
+    },
     '/v1/orders/{id}/messages': {
       get: {
         operationId: 'listOrderMessages',
@@ -729,6 +776,10 @@ write('openapi/core-api.openapi.json', {
       ChatMessage: schema(ChatMessageSchema),
       ChatSend: schema(ChatSendSchema, 'input'),
       ChatList: schema(ChatListSchema),
+      AssistCreate: schema(AssistCreateSchema, 'input'),
+      AssistJob: schema(AssistJobSchema),
+      AssistAnswer: schema(AssistAnswerSchema, 'input'),
+      ScopeFlagList: schema(ScopeFlagListSchema),
       RealtimeToken: schema(RealtimeTokenSchema),
       RealtimeHint: schema(RealtimeHintSchema),
       AdminCoder: schema(AdminCoderSchema),
@@ -757,6 +808,9 @@ write('openapi/core-api.openapi.json', {
 write('events/brief.requested.schema.json', schema(BriefRequestedEventSchema));
 write('events/brief.generated.schema.json', schema(BriefGeneratedEventSchema));
 write('events/brief.failed.schema.json', schema(BriefFailedEventSchema));
+write('events/offer.aid.requested.schema.json', schema(OfferAidRequestedEventSchema));
+write('events/offer.aid.generated.schema.json', schema(OfferAidGeneratedEventSchema));
+write('events/offer.aid.failed.schema.json', schema(OfferAidFailedEventSchema));
 write('events/brief.progress.schema.json', schema(BriefProgressEventSchema));
 write('events/repo.requested.schema.json', schema(RepoRequestedEventSchema));
 write('events/repo.provisioned.schema.json', schema(RepoProvisionedEventSchema));
@@ -776,5 +830,8 @@ write('events/deploy.ready.schema.json', schema(DeployReadyEventSchema));
 write('events/deploy.failed.schema.json', schema(DeployFailedEventSchema));
 write('events/deploy.expired.schema.json', schema(DeployExpiredEventSchema));
 write('events/chat.posted.schema.json', schema(ChatPostedEventSchema));
+write('events/chat.flagged.schema.json', schema(ChatFlaggedEventSchema));
+write('events/ai.chat.requested.schema.json', schema(AiChatRequestedEventSchema));
+write('events/ai.chat.completed.schema.json', schema(AiChatCompletedEventSchema));
 write('events/payment.reported.schema.json', schema(PaymentReportedEventSchema));
 write('events/payout.requested.schema.json', schema(PayoutRequestedEventSchema));

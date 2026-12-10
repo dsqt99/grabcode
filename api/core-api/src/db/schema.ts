@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, bigserial, boolean, index, integer, jsonb, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { AIBrief } from '@grabcode/contracts';
-import { AI_TASKS, BRIEF_STAGES, type AiTask, type BriefAnswer, type BriefPreview, type BriefScopeCheck, type BriefQuestion, type CoderProfileDetails, type NotificationPrefs, type RefundAccount, type Sandbox } from '@grabcode/contracts/schemas';
+import { AI_TASKS, ASSIST_KINDS, BRIEF_STAGES, type AiTask, type AssistKind, type AssistResult, type BriefAnswer, type BriefPreview, type BriefScopeCheck, type BriefQuestion, type CoderProfileDetails, type KickoffPack, type OfferCard, type NotificationPrefs, type RefundAccount, type Sandbox } from '@grabcode/contracts/schemas';
 
 export const core = pgSchema('core');
 
@@ -47,6 +47,30 @@ export const aiCalls = core.table(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('ai_calls_task_created_idx').on(t.task, t.createdAt)],
+);
+
+// HON-76 C1: one row per chat suggestion asked of the assistant (rewrite, summary) or queued when the customer posts
+// (scope flag). The worker's answer lands in `result`; `ai_call_id` links the cost row so the person's answer can be logged.
+export const aiAssistJobs = core.table(
+  'ai_assist_jobs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderId: text('order_id')
+      .notNull()
+      .references(() => orders.id),
+    /** Who asked; null for the scope flag the server queues itself. */
+    userId: uuid('user_id').references(() => users.id),
+    kind: text('kind', { enum: ASSIST_KINDS }).notNull().$type<AssistKind>(),
+    refMessageId: uuid('ref_message_id'),
+    status: text('status', { enum: ['PENDING', 'READY', 'FAILED'] }).notNull().default('PENDING').$type<'PENDING' | 'READY' | 'FAILED'>(),
+    result: jsonb('result').$type<AssistResult>(),
+    /** The draft the person asked to rewrite: kept to compare with the result, nothing else reads it. */
+    input: text('input'),
+    aiCallId: uuid('ai_call_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('ai_assist_jobs_order_idx').on(t.orderId, t.createdAt)],
 );
 
 // Transactional outbox: written in the same tx as the business row, drained by workers/outbox-relay.
@@ -192,6 +216,11 @@ export const orders = core.table(
     sandbox: jsonb('sandbox').$type<Sandbox>(),
     /** Client key of POST /v1/orders (HON-73), unique per customer: a retry returns this order. Null for clients that send none. */
     idempotencyKey: uuid('idempotency_key'),
+    /** HON-77 B1/B3: written once by the offer-aid result, never again. Null = AI off, not ready, or the LLM failed (UI and repo then work as before). */
+    offerCard: jsonb('offer_card').$type<OfferCard>(),
+    kickoff: jsonb('kickoff').$type<KickoffPack>(),
+    /** core.ai_calls row of that LLM call, so a coder's accept/decline can be written back to it. */
+    offerAidCallId: uuid('offer_aid_call_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
