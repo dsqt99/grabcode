@@ -19,13 +19,13 @@
     "@nestjs/platform-express": "^11.2.12",
     "drizzle-orm": "^0.45.4",
     "nats": "^2.29.0",
-    "postgres": "^4.2.0",
+    "postgres": "^4.3.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "zod": "^4.1.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite": "^0.6.3",
     "@types/express": "^5.0.0",
     "@types/node": "^26.6.11",
     "drizzle-kit": "^0.31.0",

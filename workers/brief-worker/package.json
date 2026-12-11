@@ -13,7 +13,7 @@
   "dependencies": {
     "@grabcode/contracts": "workspace:*",
     "nats": "^2.29.0",
-    "postgres": "^4.2.0",
+    "postgres": "^4.3.0",
     "zod": "^4.1.0"
   },
   "devDependencies": {
