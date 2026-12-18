@@ -12,13 +12,13 @@
   "dependencies": {
     "@grabcode/contracts": "workspace:*",
     "nats": "^2.29.0",
-    "postgres": "^4.2.0",
+    "postgres": "^4.3.0",
     "web-push": "^4.0.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/web-push": "^3.6.4",
-    "tsx": "^4.19.0",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   }
 }
